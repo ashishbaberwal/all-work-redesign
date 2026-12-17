@@ -2,7 +2,7 @@
 
 A redesign of the **All work** screen of a studio work tracker, so a producer opening it at 10 am can see what is late, what is due, and who to chase, in seconds.
 
-**Live:** _deploy link added in M9_ · **Repo:** https://github.com/ashishbaberwal/all-work-redesign
+**Live:** https://all-work-redesign.vercel.app ([empty](https://all-work-redesign.vercel.app/?state=empty) · [250 jobs](https://all-work-redesign.vercel.app/?state=overload)) · **Repo:** https://github.com/ashishbaberwal/all-work-redesign
 
 | Before | After |
 | --- | --- |

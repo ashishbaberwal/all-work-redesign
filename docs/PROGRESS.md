@@ -10,7 +10,7 @@ Run: `python3 -m http.server 8000`. Test: `npm test` (or `node tests/logic.test.
 - [x] M6 Themes and phone layout
 - [x] M7 Accessibility and polish (checked 320, 360, 700, 768, 1024, 1440 px in both themes; no console errors)
 - [x] M8 README: questions, what changed and why, how AI was used, how to run
-- [ ] M9 Deploy and live link
+- [x] M9 Deployed to Vercel: https://all-work-redesign.vercel.app (checked normal, empty and overload in both themes)
 
 ## Notes
 - "today" is read from `data/work-items.json` (2026-11-20), never the device clock.
