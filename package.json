@@ -1,6 +1,11 @@
 {
   "name": "all-work-redesign",
   "private": true,
+  "description": "Redesign of a studio work tracker's All work screen. Plain HTML, CSS and ES modules, no build step.",
   "type": "module",
-  "scripts": { "test": "node tests/logic.test.js" }
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node --test tests/"
+  }
 }

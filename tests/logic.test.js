@@ -1,153 +1,289 @@
+// Tests for the pure logic. Run with: npm test (node --test).
+
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { groupItems, needsAction, relativeDue, daysUntil, sectionOf } from "../logic.js";
 
-const { today, items } = JSON.parse(readFileSync(new URL("../data/work-items.json", import.meta.url)));
-assert.equal(today, "2026-11-20");
+import {
+  PRIORITY_RANK,
+  STATUS_LABELS,
+  EMPTY_FILTERS,
+  groupItems,
+  needsAction,
+  sectionOf,
+  compareItems,
+  daysUntil,
+  relativeDue,
+  addDays,
+  isIsoDate,
+  formatShortDate,
+  formatFullDate,
+  formatLongDate,
+  filterItems,
+  hasActiveFilters,
+  activeFilterCount,
+  chaseCounts,
+  indexPeople,
+  labelFor,
+  normalizeItems,
+  makeOverload,
+  datasetFor,
+  datasetName,
+  parseQuery,
+  buildQuery,
+} from "../logic.js";
+import { esc, idPart, plural } from "../dom.js";
 
-const g = groupItems(items, today);
-const counts = Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.length]));
-assert.deepEqual(counts, { late: 10, blocked: 3, today: 5, next7: 12, later: 11, done: 9 });
-assert.equal(Object.values(counts).reduce((a, b) => a + b, 0), items.length);
+const readJson = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
+const { today, items } = readJson("../data/work-items.json");
+const people = indexPeople(readJson("../data/people-and-clients.json").people);
+const counts = (groups) => Object.fromEntries(Object.entries(groups).map(([k, v]) => [k, v.length]));
+const job = (over) => ({ id: "J", title: "T", client: "C", status: "todo", priority: "normal", owners: [], due: today, ...over });
 
-// Needs action = 13, and each job appears once.
-const na = needsAction(g);
-assert.equal(na.length, 13);
-assert.equal(new Set(na.map((i) => i.id)).size, 13);
+describe("sections (the brief's expected counts)", () => {
+  const groups = groupItems(items, today);
 
-// One blocked job is also late: it sits in late and keeps its blocked status.
-const lateBlocked = g.late.filter((i) => i.status === "blocked");
-assert.equal(lateBlocked.length, 1);
+  it("reads today from the data file", () => {
+    assert.equal(today, "2026-11-20");
+  });
 
-// Sorting: due ascending, then priority (urgent first) on the same day.
-const RANK = { urgent: 0, high: 1, normal: 2, low: 3 };
-for (const list of Object.values(g)) {
-  for (let i = 1; i < list.length; i++) {
-    const [a, b] = [list[i - 1], list[i]];
-    assert.ok(a.due < b.due || (a.due === b.due && RANK[a.priority] <= RANK[b.priority]), `${a.id} before ${b.id}`);
-  }
-}
+  it("matches Late 10, Blocked 3, Due today 5, Next 7 days 12, Later 11, Done 9", () => {
+    assert.deepEqual(counts(groups), { late: 10, blocked: 3, today: 5, next7: 12, later: 11, done: 9 });
+  });
 
-// Boundaries and wording.
-assert.equal(daysUntil("2026-11-27", today), 7);
-assert.equal(sectionOf({ status: "todo", due: "2026-11-27" }, today), "next7");
-assert.equal(sectionOf({ status: "todo", due: "2026-11-28" }, today), "later");
-assert.equal(sectionOf({ status: "done", due: "2026-11-01" }, today), "done");
-assert.equal(relativeDue("2026-11-17", today), "3 days late");
-assert.equal(relativeDue("2026-11-19", today), "1 day late");
-assert.equal(relativeDue("2026-11-20", today), "Today");
-assert.equal(relativeDue("2026-11-24", today), "in 4 days");
+  it("places every job exactly once", () => {
+    assert.equal(Object.values(groups).flat().length, items.length);
+  });
 
-console.log("logic tests passed", counts);
+  it("counts Needs action as 13, each job once", () => {
+    const na = needsAction(groups);
+    assert.equal(na.length, 13);
+    assert.equal(new Set(na.map((i) => i.id)).size, 13);
+  });
 
-// ---- Filters and chase counts ----
-import { filterItems, chaseCounts, indexPeople, hasActiveFilters, EMPTY_FILTERS } from "../logic.js";
-const people = indexPeople(JSON.parse(readFileSync(new URL("../data/people-and-clients.json", import.meta.url))).people);
+  it("keeps the one late, blocked job in Late with its blocked status", () => {
+    const lateBlocked = groups.late.filter((i) => i.status === "blocked");
+    assert.equal(lateBlocked.length, 1);
+    assert.equal(groups.blocked.some((i) => i.id === lateBlocked[0].id), false);
+  });
 
-assert.equal(filterItems(items, EMPTY_FILTERS, people).length, 50);
-assert.equal(hasActiveFilters(EMPTY_FILTERS), false);
-assert.equal(hasActiveFilters({ ...EMPTY_FILTERS, q: "  " }), false);
-assert.equal(hasActiveFilters({ ...EMPTY_FILTERS, client: "Halo Jewellers" }), true);
+  it("sorts each section by due date, then priority", () => {
+    for (const list of Object.values(groups)) {
+      for (let i = 1; i < list.length; i++) {
+        const [a, b] = [list[i - 1], list[i]];
+        const ok = a.due < b.due || (a.due === b.due && PRIORITY_RANK[a.priority] <= PRIORITY_RANK[b.priority]);
+        assert.ok(ok, `${a.id} should come before ${b.id}`);
+      }
+    }
+  });
+});
 
-const bloom = filterItems(items, { ...EMPTY_FILTERS, client: "Bloom Skincare" }, people);
-assert.ok(bloom.length > 0 && bloom.every((i) => i.client === "Bloom Skincare"));
+describe("sectionOf rules (first match wins)", () => {
+  it("puts done first, whatever the date", () => assert.equal(sectionOf(job({ status: "done", due: "2026-11-01" }), today), "done"));
+  it("puts a blocked job due today in Blocked", () => assert.equal(sectionOf(job({ status: "blocked" }), today), "blocked"));
+  it("puts a blocked, overdue job in Late", () => assert.equal(sectionOf(job({ status: "blocked", due: "2026-11-19" }), today), "late"));
+  it("treats day 7 as Next 7 days and day 8 as Later", () => {
+    assert.equal(sectionOf(job({ due: "2026-11-27" }), today), "next7");
+    assert.equal(sectionOf(job({ due: "2026-11-28" }), today), "later");
+  });
+  it("puts a job with no date in Later, or Blocked if blocked", () => {
+    assert.equal(sectionOf(job({ due: "" }), today), "later");
+    assert.equal(sectionOf(job({ due: "", status: "blocked" }), today), "blocked");
+  });
+});
 
-// Combined filters narrow together.
-const combo = filterItems(items, { ...EMPTY_FILTERS, client: "Bloom Skincare", status: "client_review" }, people);
-assert.ok(combo.every((i) => i.client === "Bloom Skincare" && i.status === "client_review"));
-assert.ok(combo.length < bloom.length);
+describe("sorting tiebreaks", () => {
+  const same = [
+    job({ id: "C", due: "2026-11-21", priority: "critical" }),
+    job({ id: "B", due: "2026-11-21", priority: "low" }),
+    job({ id: "A", due: "2026-11-21", priority: "urgent" }),
+    job({ id: "D", due: "2026-11-21", priority: "critical" }),
+  ];
+  it("orders by priority, unknown after low, then id, whatever the input order", () => {
+    assert.deepEqual([...same].sort(compareItems).map((i) => i.id), ["A", "B", "C", "D"]);
+    assert.deepEqual([...same].reverse().sort(compareItems).map((i) => i.id), ["A", "B", "C", "D"]);
+  });
+  it("sorts jobs with no due date last", () => {
+    const sorted = [job({ id: "X", due: "" }), job({ id: "Y", due: "2027-01-01" })].sort(compareItems);
+    assert.deepEqual(sorted.map((i) => i.id), ["Y", "X"]);
+  });
+});
 
-// Search matches owner full names and is case-insensitive.
-const pranav = filterItems(items, { ...EMPTY_FILTERS, q: "pranav" }, people);
-assert.deepEqual(pranav.map((i) => i.id), items.filter((i) => i.owners.includes("PS")).map((i) => i.id));
-assert.equal(filterItems(items, { ...EMPTY_FILTERS, q: "zzz-no-match" }, people).length, 0);
+describe("dates", () => {
+  it("counts days across month, year and leap-day boundaries", () => {
+    assert.equal(daysUntil("2026-12-01", "2026-11-30"), 1);
+    assert.equal(daysUntil("2027-01-02", "2026-12-31"), 2);
+    assert.equal(daysUntil("2024-03-01", "2024-02-28"), 2);
+    assert.ok(Number.isNaN(daysUntil("", today)));
+  });
+  it("writes relative due text", () => {
+    assert.equal(relativeDue("2026-11-17", today), "3 days late");
+    assert.equal(relativeDue("2026-11-19", today), "1 day late");
+    assert.equal(relativeDue("2026-11-20", today), "Today");
+    assert.equal(relativeDue("2026-11-21", today), "in 1 day");
+    assert.equal(relativeDue("2026-11-24", today), "in 4 days");
+    assert.equal(relativeDue("", today), "No due date");
+  });
+  it("adds days across boundaries", () => {
+    assert.equal(addDays("2026-11-27", 7), "2026-12-04");
+    assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+  });
+  it("validates real calendar dates only", () => {
+    assert.ok(isIsoDate("2026-11-20"));
+    assert.ok(!isIsoDate("2026-02-30"));
+    assert.ok(!isIsoDate("20-11-2026"));
+    assert.ok(!isIsoDate(undefined));
+  });
+  it("formats short, full and long dates", () => {
+    assert.equal(formatShortDate("2026-11-20"), "Fri 20 Nov");
+    assert.equal(formatFullDate("2026-11-17"), "Tue 17 Nov 2026");
+    assert.equal(formatLongDate("2026-11-20"), "Friday 20 November 2026");
+    assert.equal(formatFullDate(""), "No due date");
+    assert.equal(formatLongDate("bad"), "");
+  });
+});
 
-// Chase counts: each owner's count equals the Needs action jobs filtered to that owner.
-const chase = chaseCounts(na, people);
-for (const o of chase.byOwner) {
-  assert.equal(o.count, na.filter((i) => i.owners.includes(o.key)).length);
-  assert.notEqual(o.name, o.key, "owners are shown by full name");
-}
-const totalByClient = chase.byClient.reduce((a, c) => a + c.count, 0);
-assert.equal(totalByClient, 13);
-assert.equal(chase.byClient.reduce((a, c) => a + c.inReview, 0), na.filter((i) => i.status === "client_review").length);
+describe("filters", () => {
+  const run = (f) => filterItems(items, { ...EMPTY_FILTERS, ...f }, people);
+  const nonEmptyAndAll = (list, pred) => list.length > 0 && list.every(pred);
 
-console.log("filter and chase tests passed");
+  it("returns everything with no filters", () => assert.equal(run({}).length, 50));
+  it("filters by client", () => assert.ok(nonEmptyAndAll(run({ client: "Bloom Skincare" }), (i) => i.client === "Bloom Skincare")));
+  it("filters by owner initials", () => assert.ok(nonEmptyAndAll(run({ owner: "PS" }), (i) => i.owners.includes("PS"))));
+  it("filters by status and priority", () => {
+    assert.ok(nonEmptyAndAll(run({ status: "client_review" }), (i) => i.status === "client_review"));
+    assert.ok(nonEmptyAndAll(run({ priority: "urgent" }), (i) => i.priority === "urgent"));
+  });
+  it("combines filters", () => {
+    const both = run({ client: "Bloom Skincare", status: "client_review" });
+    assert.ok(nonEmptyAndAll(both, (i) => i.client === "Bloom Skincare" && i.status === "client_review"));
+    assert.ok(both.length < run({ client: "Bloom Skincare" }).length);
+  });
+  it("searches owner full names, case-insensitively", () => {
+    assert.deepEqual(run({ q: "pranav" }).map((i) => i.id), items.filter((i) => i.owners.includes("PS")).map((i) => i.id));
+  });
+  it("needs every search word to match, in any field and order", () => {
+    assert.ok(nonEmptyAndAll(run({ q: "thumbnails halo" }), (i) => i.title.includes("Halo") && i.title.includes("thumbnails")));
+    assert.equal(run({ q: "WRD-128" }).length, 1);
+    assert.equal(run({ q: "zzz-no-match" }).length, 0);
+  });
+  it("counts active filters, ignoring blank search", () => {
+    assert.equal(hasActiveFilters(EMPTY_FILTERS), false);
+    assert.equal(hasActiveFilters({ ...EMPTY_FILTERS, q: "  " }), false);
+    assert.equal(activeFilterCount({ ...EMPTY_FILTERS, q: "x", owner: "PS" }), 2);
+  });
+});
 
-// ---- States ----
-import { makeOverload, datasetFor } from "../logic.js";
-const big = makeOverload(items, 5);
-assert.equal(big.length, 250);
-assert.equal(new Set(big.map((i) => i.id)).size, 250, "overload ids are unique");
-const bg = groupItems(big, today);
-assert.deepEqual(Object.fromEntries(Object.entries(bg).map(([k, v]) => [k, v.length])),
-  { late: 50, blocked: 15, today: 25, next7: 60, later: 55, done: 45 });
-assert.equal(datasetFor("empty", items).length, 0);
-assert.equal(datasetFor("overload", items).length, 250);
-assert.equal(datasetFor("anything-else", items), items);
-assert.equal(items[0].id, "WRD-101", "makeOverload does not mutate the source");
-console.log("state tests passed");
+describe("chase counts", () => {
+  const na = needsAction(groupItems(items, today));
+  const chase = chaseCounts(na, people);
 
-// ---- Edge cases ----
-import { compareItems, normalizeItems, isIsoDate, labelFor, activeFilterCount, datasetName, STATUS_LABELS } from "../logic.js";
-import { esc, idPart } from "../dom.js";
+  it("counts each owner's Needs action jobs, by full name", () => {
+    for (const o of chase.byOwner) {
+      assert.equal(o.count, na.filter((i) => i.owners.includes(o.key)).length);
+      assert.notEqual(o.name, o.key);
+    }
+  });
+  it("counts clients and how many of their jobs are in client review", () => {
+    assert.equal(chase.byClient.reduce((a, c) => a + c.count, 0), 13);
+    assert.equal(chase.byClient.reduce((a, c) => a + c.inReview, 0), na.filter((i) => i.status === "client_review").length);
+  });
+  it("sorts by count, then name", () => {
+    for (const list of [chase.byOwner, chase.byClient]) {
+      for (let i = 1; i < list.length; i++) {
+        const [a, b] = [list[i - 1], list[i]];
+        assert.ok(a.count > b.count || (a.count === b.count && a.name.localeCompare(b.name) <= 0));
+      }
+    }
+  });
+  it("gives no owner chips for a job with no owners", () => {
+    assert.deepEqual(chaseCounts([job({ owners: [] })], people).byOwner, []);
+  });
+});
 
-// Date maths across month and year boundaries.
-assert.equal(daysUntil("2026-12-01", "2026-11-30"), 1);
-assert.equal(daysUntil("2027-01-02", "2026-12-31"), 2);
-assert.equal(daysUntil("2024-03-01", "2024-02-28"), 2, "leap year");
-assert.equal(relativeDue("2026-11-27", today), "in 7 days");
+describe("normalising data", () => {
+  const messy = normalizeItems([
+    { id: "X1", title: "No owners or date", client: "C" },
+    { id: "X1", title: "Duplicate id", due: "2026-02-30", owners: ["RM"], status: "blocked" },
+    null,
+    { title: 42, due: "2026-11-19", owners: "RM", status: "on_hold" },
+  ]);
 
-// Same due date: priority, then id. Unknown priority sorts after low, deterministically.
-const same = [
-  { id: "C", due: "2026-11-21", priority: "critical" },
-  { id: "B", due: "2026-11-21", priority: "low" },
-  { id: "A", due: "2026-11-21", priority: "urgent" },
-  { id: "D", due: "2026-11-21", priority: "critical" },
-];
-assert.deepEqual([...same].sort(compareItems).map((i) => i.id), ["A", "B", "C", "D"]);
-assert.deepEqual([...same].reverse().sort(compareItems).map((i) => i.id), ["A", "B", "C", "D"]);
+  it("skips non-objects and keeps ids unique and positional", () => {
+    assert.deepEqual(messy.map((i) => i.id), ["X1", "X1 (2)", "item-4"]);
+  });
+  it("defaults owners, dates, status and priority", () => {
+    assert.deepEqual(messy[0].owners, []);
+    assert.equal(messy[0].due, "");
+    assert.equal(messy[0].status, "todo");
+    assert.equal(messy[0].priority, "normal");
+    assert.equal(messy[1].due, "", "30 Feb is not a date");
+    assert.equal(messy[2].title, "42");
+  });
+  it("leaves the real data unchanged", () => assert.deepEqual(normalizeItems(items), items));
+  it("labels unknown values readably", () => {
+    assert.equal(labelFor(STATUS_LABELS, "on_hold"), "On hold");
+    assert.equal(labelFor(STATUS_LABELS, "client_review"), "Client review");
+    assert.equal(labelFor(STATUS_LABELS, ""), "Unknown");
+  });
+});
 
-// Malformed data is made safe instead of crashing the page.
-const messy = normalizeItems([
-  { id: "X1", title: "No owners or date", status: "todo", priority: "normal", client: "C" },
-  { id: "X1", title: "Duplicate id", due: "2026-02-30", owners: ["RM"], status: "blocked" },
-  null,
-  { title: 42, due: "2026-11-19", owners: "RM", status: "on_hold" },
-]);
-assert.equal(messy.length, 3);
-assert.deepEqual(messy.map((i) => i.id), ["X1", "X1 (2)", "item-4"]);
-assert.deepEqual(messy[0].owners, []);
-assert.equal(messy[0].due, "");
-assert.equal(messy[1].due, "", "impossible date 30 Feb is treated as missing");
-assert.equal(messy[2].title, "42");
-assert.equal(sectionOf(messy[0], today), "later", "no due date goes to Later");
-assert.equal(sectionOf(messy[1], today), "blocked", "blocked with no due date stays Blocked");
-assert.equal(sectionOf(messy[2], today), "late");
-assert.equal(relativeDue("", today), "No due date");
-assert.deepEqual(chaseCounts([messy[0]], people).byOwner, [], "no owners, no owner chips");
-assert.ok(isIsoDate("2026-11-20") && !isIsoDate("20-11-2026") && !isIsoDate(undefined));
-assert.equal(labelFor(STATUS_LABELS, "on_hold"), "On hold");
-assert.equal(labelFor(STATUS_LABELS, "client_review"), "Client review");
+describe("demo states", () => {
+  const big = makeOverload(items);
+  it("makes 250 jobs with unique ids and labelled copies", () => {
+    assert.equal(big.length, 250);
+    assert.equal(new Set(big.map((i) => i.id)).size, 250);
+    assert.ok(big[50].title.endsWith("(copy 2)"));
+    assert.equal(big[0].title, items[0].title);
+  });
+  it("scales every section count by 5", () => {
+    assert.deepEqual(counts(groupItems(big, today)), { late: 50, blocked: 15, today: 25, next7: 60, later: 55, done: 45 });
+  });
+  it("picks the data set from ?state=", () => {
+    assert.equal(datasetFor("empty", items).length, 0);
+    assert.equal(datasetFor("overload", items).length, 250);
+    assert.equal(datasetFor("anything-else", items), items);
+    assert.equal(datasetName("bogus"), "normal");
+    assert.equal(datasetName(null), "normal");
+  });
+});
 
-// The real data passes through normalisation unchanged.
-assert.deepEqual(normalizeItems(items), items);
+describe("URL query", () => {
+  const allowed = { client: new Set(["Halo Jewellers"]), owner: new Set(["PS"]), status: new Set(["blocked"]), priority: new Set(["high"]) };
 
-// Search: every word must match, in any field, any order.
-assert.ok(filterItems(items, { ...EMPTY_FILTERS, q: "halo thumbnails" }, people).every((i) => i.title.includes("Halo")));
-assert.equal(filterItems(items, { ...EMPTY_FILTERS, q: "WRD-128" }, people).length, 1);
-assert.equal(activeFilterCount({ ...EMPTY_FILTERS, q: "x", owner: "PS" }), 2);
+  it("reads known values and drops unknown ones", () => {
+    const r = parseQuery("?client=Halo%20Jewellers&owner=ZZ&q=film&view=needs&state=overload", allowed);
+    assert.deepEqual(r.filters, { ...EMPTY_FILTERS, client: "Halo Jewellers", q: "film" });
+    assert.equal(r.view, "needs");
+    assert.equal(r.dataset, "overload");
+  });
+  it("ignores an unknown view and state", () => {
+    const r = parseQuery("?view=nope&state=bogus", allowed);
+    assert.equal(r.view, "");
+    assert.equal(r.dataset, "normal");
+  });
+  it("writes only non-default values, and round-trips", () => {
+    assert.equal(buildQuery(EMPTY_FILTERS, "", "normal"), "");
+    const q = buildQuery({ ...EMPTY_FILTERS, owner: "PS", q: " film " }, "today", "overload");
+    assert.equal(q, "?state=overload&owner=PS&q=film&view=today");
+    const back = parseQuery(q, allowed);
+    assert.equal(back.filters.owner, "PS");
+    assert.equal(back.view, "today");
+  });
+});
 
-// Demo state names.
-assert.equal(datasetName("overload"), "overload");
-assert.equal(datasetName("bogus"), "normal");
-assert.equal(datasetName(null), "normal");
-
-// Escaping and ids.
-assert.equal(esc(`<img src=x onerror="a('b')">&`), "&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;&amp;");
-assert.equal(esc(null), "");
-assert.notEqual(idPart("A.1"), idPart("A_1"));
-assert.match(idPart("WRD 1 (2)"), /^[A-Za-z0-9_-]+$/);
-assert.equal(idPart("WRD-101"), "WRD-101");
-
-console.log("edge case tests passed");
+describe("escaping and helpers", () => {
+  it("escapes HTML special characters", () => {
+    assert.equal(esc(`<img src=x onerror="a('b')">&`), "&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;&amp;");
+    assert.equal(esc(null), "");
+  });
+  it("makes safe, collision-free ids", () => {
+    assert.equal(idPart("WRD-101"), "WRD-101");
+    assert.notEqual(idPart("A.1"), idPart("A_1"));
+    assert.match(idPart("WRD 1 (2)"), /^[A-Za-z0-9_-]+$/);
+  });
+  it("pluralises", () => {
+    assert.equal(plural(1, "job", "jobs"), "1 job");
+    assert.equal(plural(3, "job", "jobs"), "3 jobs");
+  });
+});
