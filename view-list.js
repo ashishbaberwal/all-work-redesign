@@ -1,0 +1,141 @@
+// Renders the sectioned work list: section headers, rows and row details.
+
+import { esc, idPart } from "./dom.js";
+import {
+  STATUS_LABELS,
+  PRIORITY_LABELS,
+  relativeDue,
+  daysUntil,
+  formatFullDate,
+  ownerName,
+} from "./logic.js";
+
+export const SECTION_META = {
+  late: { title: "Late", collapsible: false },
+  blocked: { title: "Blocked", collapsible: false },
+  today: { title: "Due today", collapsible: false },
+  next7: { title: "Next 7 days", collapsible: false },
+  later: { title: "Later", collapsible: true },
+  done: { title: "Done", collapsible: true },
+};
+
+/** Short line under each section title, built from the data's own "today". */
+export function sectionHint(key, today) {
+  const plus = (n) => {
+    const [y, m, d] = today.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+  };
+  const short = (iso) => formatFullDate(iso).split(" ").slice(0, 3).join(" ");
+  switch (key) {
+    case "late": return "Past the due date and not done";
+    case "blocked": return "Marked blocked, not yet late";
+    case "today": return short(today);
+    case "next7": return `${short(plus(1))} to ${short(plus(7))}`;
+    case "later": return `After ${short(plus(7))}`;
+    case "done": return "Finished";
+    default: return "";
+  }
+}
+
+function dueCell(item, section, today) {
+  if (section === "done") {
+    return `<span class="due due--done">Done</span>`;
+  }
+  const days = daysUntil(item.due, today);
+  const tone = days < 0 ? "late" : days === 0 ? "today" : "upcoming";
+  return `<span class="due due--${tone}">${esc(relativeDue(item.due, today))}</span>`;
+}
+
+function statusPill(status) {
+  return `<span class="status status--${esc(status)}">${esc(STATUS_LABELS[status] ?? status)}</span>`;
+}
+
+function priorityFlag(priority) {
+  if (priority !== "high" && priority !== "urgent") return `<span class="job__priority"></span>`;
+  return `<span class="job__priority"><span class="flag flag--${priority}">${PRIORITY_LABELS[priority]}</span></span>`;
+}
+
+function chaseLine(item, people) {
+  if (item.status === "client_review") {
+    return `${esc(item.client)}: the job is waiting on client review`;
+  }
+  return item.owners.map((o) => esc(ownerName(o, people))).join(", ");
+}
+
+function rowDetail(item, people, detailId) {
+  const owners = item.owners
+    .map((o) => {
+      const p = people[o];
+      return p ? `${esc(p.name)} <span class="muted">(${esc(p.role)})</span>` : esc(o);
+    })
+    .join("<br>");
+  return `
+    <div class="job__detail" id="${detailId}" hidden>
+      <dl class="facts">
+        <div><dt>ID</dt><dd class="mono">${esc(item.id)}</dd></div>
+        <div><dt>Type</dt><dd>${esc(item.type)}</dd></div>
+        <div><dt>Due</dt><dd>${esc(formatFullDate(item.due))}</dd></div>
+        <div><dt>Priority</dt><dd>${esc(PRIORITY_LABELS[item.priority] ?? item.priority)}</dd></div>
+        <div><dt>Status</dt><dd>${esc(STATUS_LABELS[item.status] ?? item.status)}</dd></div>
+        <div><dt>Owners</dt><dd>${owners}</dd></div>
+        <div class="facts__wide"><dt>Chase</dt><dd>${chaseLine(item, people)}</dd></div>
+      </dl>
+    </div>`;
+}
+
+export function renderRow(item, section, ctx) {
+  const { today, people, openRow } = ctx;
+  const base = `job-${idPart(item.id)}`;
+  const open = openRow === item.id;
+  const owners = item.owners.map((o) => esc(ownerName(o, people))).join(", ");
+  return `
+    <li class="job${section === "done" ? " job--done" : ""}${open ? " is-open" : ""}">
+      <button type="button" class="job__summary" id="${base}" data-row="${esc(item.id)}"
+        aria-expanded="${open}" aria-controls="${base}-detail">
+        ${dueCell(item, section, today)}
+        <span class="job__main">
+          <span class="job__title">${esc(item.title)}</span>
+          <span class="job__meta">${esc(item.client)} · ${esc(item.brand)}</span>
+        </span>
+        <span class="job__status">${statusPill(item.status)}</span>
+        <span class="job__owners">${owners}</span>
+        ${priorityFlag(item.priority)}
+        <span class="job__chevron" aria-hidden="true"></span>
+      </button>
+      ${rowDetail(item, people, `${base}-detail`).replace(" hidden>", open ? ">" : " hidden>")}
+    </li>`;
+}
+
+export function renderSection(key, items, ctx) {
+  const meta = SECTION_META[key];
+  const headingId = `section-${key}-title`;
+  const listId = `section-${key}-list`;
+  const collapsed = meta.collapsible && !ctx.openSections.has(key);
+  const count = `<span class="section__count">${items.length}</span>`;
+
+  const title = meta.collapsible
+    ? `<button type="button" class="section__toggle" data-toggle-section="${key}"
+         aria-expanded="${!collapsed}" aria-controls="${listId}">
+         <span class="section__name">${meta.title}</span>${count}
+         <span class="section__chevron" aria-hidden="true"></span>
+       </button>`
+    : `<span class="section__name">${meta.title}</span>${count}`;
+
+  let body = "";
+  if (!collapsed) {
+    body = items.length
+      ? `<ul class="jobs" id="${listId}">${items.map((i) => renderRow(i, key, ctx)).join("")}</ul>`
+      : `<p class="section__empty" id="${listId}">Nothing here.</p>`;
+  } else {
+    body = `<div id="${listId}" hidden></div>`;
+  }
+
+  return `
+    <section class="section section--${key}" aria-labelledby="${headingId}">
+      <header class="section__head">
+        <h2 id="${headingId}">${title}</h2>
+        <p class="section__hint">${esc(sectionHint(key, ctx.today))}</p>
+      </header>
+      ${body}
+    </section>`;
+}

@@ -1,52 +1,64 @@
-// Renders the "All work" page from data/work-items.json.
-// This is the starting point of the assignment: change anything you like.
+// Wires data, state and views for the "All work" screen.
 
-const STATUS_LABELS = {
-  todo: "To do",
-  in_progress: "In progress",
-  client_review: "Client review",
-  blocked: "Blocked",
-  done: "Done",
+import { SECTIONS, groupItems, indexPeople, formatLongDate } from "./logic.js";
+import { renderSection } from "./view-list.js";
+
+const state = {
+  today: "",
+  items: [],
+  people: {},
+  openRow: null,
+  openSections: new Set(),
 };
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const $ = (id) => document.getElementById(id);
 
-function formatDue(iso) {
-  const [, month, day] = iso.split("-").map(Number);
-  return `${MONTHS[month - 1]} ${day}`;
+function render() {
+  const groups = groupItems(state.items, state.today);
+  const clients = new Set(state.items.map((i) => i.client));
+  $("subtitle").textContent =
+    `${formatLongDate(state.today)} · ${state.items.length} jobs across ${clients.size} clients`;
+
+  const ctx = { today: state.today, people: state.people, openRow: state.openRow, openSections: state.openSections };
+  $("sections").innerHTML = SECTIONS.map((key) => renderSection(key, groups[key], ctx)).join("");
 }
 
-function escapeHtml(text) {
-  return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+/** Re-render, then put focus back on the control that triggered it. */
+function renderKeepingFocus(selector) {
+  render();
+  if (selector) document.querySelector(selector)?.focus();
 }
 
-function renderRow(item, today) {
-  const done = item.status === "done";
-  const overdue = !done && item.due < today;
-  return `
-    <tr class="${done ? "is-done" : ""}">
-      <td class="id">${escapeHtml(item.id)}</td>
-      <td class="title">${escapeHtml(item.title)}</td>
-      <td class="client">${escapeHtml(item.client)}</td>
-      <td class="brand-cell">${escapeHtml(item.brand)}</td>
-      <td class="type">${escapeHtml(item.type)}</td>
-      <td><span class="status ${item.status === "todo" ? "todo" : done ? "done" : ""}">${STATUS_LABELS[item.status]}</span></td>
-      <td><span class="priority ${item.priority}">${escapeHtml(item.priority)}</span></td>
-      <td class="owners">${item.owners.map(escapeHtml).join(" · ")}</td>
-      <td class="due ${overdue ? "is-overdue" : ""}">${formatDue(item.due)}</td>
-    </tr>`;
+function onSectionsClick(event) {
+  const row = event.target.closest("[data-row]");
+  if (row) {
+    const id = row.dataset.row;
+    state.openRow = state.openRow === id ? null : id;
+    renderKeepingFocus(`[data-row="${CSS.escape(id)}"]`);
+    return;
+  }
+  const toggle = event.target.closest("[data-toggle-section]");
+  if (toggle) {
+    const key = toggle.dataset.toggleSection;
+    state.openSections.has(key) ? state.openSections.delete(key) : state.openSections.add(key);
+    renderKeepingFocus(`[data-toggle-section="${key}"]`);
+  }
 }
 
 async function main() {
-  const res = await fetch("data/work-items.json");
-  const { today, items } = await res.json();
+  const [work, directory] = await Promise.all([
+    fetch("data/work-items.json").then((r) => r.json()),
+    fetch("data/people-and-clients.json").then((r) => r.json()),
+  ]);
+  state.today = work.today;
+  state.items = work.items;
+  state.people = indexPeople(directory.people);
 
-  const clients = [...new Set(items.map((i) => i.client))];
-  document.getElementById("subtitle").textContent = `${items.length} items across ${clients.length} clients`;
-  document.getElementById("client-links").innerHTML = clients
-    .map((c) => `<a class="nav-link" href="#">${escapeHtml(c)}</a>`)
-    .join("");
-  document.getElementById("rows").innerHTML = items.map((item) => renderRow(item, today)).join("");
+  $("sections").addEventListener("click", onSectionsClick);
+  render();
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  $("subtitle").textContent = "The work list could not be loaded. Refresh the page to try again.";
+});
