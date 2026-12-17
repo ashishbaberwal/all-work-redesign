@@ -7,7 +7,10 @@ function saved() {
   try { return localStorage.getItem(KEY); } catch { return null; }
 }
 
+/** The theme on screen: the one applied to <html> (even if saving failed), else saved, else device. */
 export function currentTheme() {
+  const applied = document.documentElement.dataset.theme;
+  if (applied === "light" || applied === "dark") return applied;
   const s = saved();
   if (s === "light" || s === "dark") return s;
   return media.matches ? "dark" : "light";

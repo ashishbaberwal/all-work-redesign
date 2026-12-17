@@ -5,22 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>All work · Workspace</title>
   <meta name="description" content="Studio work tracker: what is late, what is due, and who to chase.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ebe7d9" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#221f1b" media="(prefers-color-scheme: dark)">
-  <script>
-    // Apply a saved theme before first paint so the page never flashes the wrong one.
-    try {
-      var saved = localStorage.getItem("theme");
-      if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
-    } catch (e) {}
-  </script>
+  <meta name="theme-color" content="#2b2823" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="All work · What do I do first?">
+  <meta property="og:description" content="Late, blocked and due work at a glance, and who to chase.">
+  <meta property="og:image" content="https://all-work-redesign.vercel.app/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+
+  <script src="theme-init.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono&family=Newsreader:ital@0;1&display=swap">
   <link rel="stylesheet" href="styles.css">
+
+  <!-- Start the module graph and the data together instead of one after another -->
+  <link rel="modulepreload" href="app.js">
+  <link rel="modulepreload" href="logic.js">
+  <link rel="modulepreload" href="dom.js">
+  <link rel="modulepreload" href="view-list.js">
+  <link rel="modulepreload" href="view-summary.js">
+  <link rel="modulepreload" href="view-states.js">
+  <link rel="modulepreload" href="filters.js">
+  <link rel="modulepreload" href="theme.js">
+  <link rel="preload" href="data/work-items.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/people-and-clients.json" as="fetch" crossorigin>
 </head>
-<body>
+<body class="is-loading">
   <a class="skip-link" href="#sections">Skip to the work list</a>
 
   <header class="topbar">
@@ -44,6 +58,7 @@
       <p class="eyebrow">Production</p>
       <h1>All work</h1>
       <p class="subtitle" id="subtitle">Loading work…</p>
+      <noscript><p class="subtitle">This page needs JavaScript to show the work list.</p></noscript>
     </header>
 
     <form class="filters" id="filters" role="search" aria-label="Filter work">

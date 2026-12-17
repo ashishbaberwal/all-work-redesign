@@ -9,15 +9,19 @@ import {
   filterItems,
   hasActiveFilters,
   indexPeople,
+  normalizeItems,
+  isIsoDate,
   formatLongDate,
   datasetFor,
+  datasetName,
+  VIEWS,
   ROW_LIMIT,
 } from "./logic.js";
-import { renderEmpty, renderNoMatch } from "./view-states.js";
+import { renderEmpty, renderNoMatch, renderLoadError } from "./view-states.js";
 import { initTheme } from "./theme.js";
 import { esc } from "./dom.js";
 import { renderSection } from "./view-list.js";
-import { VIEWS, renderTiles, renderChase } from "./view-summary.js";
+import { renderTiles, renderChase } from "./view-summary.js";
 import {
   populateFilters,
   readControls,
@@ -27,8 +31,6 @@ import {
   updateFilterChrome,
 } from "./filters.js";
 
-const DATASETS = new Set(["normal", "empty", "overload"]);
-
 const state = {
   dataset: "normal", // from ?state=: normal, empty or overload
   today: "",
@@ -36,11 +38,13 @@ const state = {
   people: {},
   filters: { ...EMPTY_FILTERS },
   view: "", // "", "needs", "today" or "next7"
+  viewFromChip: false, // true when a chase chip, not the user, switched on Needs action
   openRow: null,
   expanded: new Set(), // sections showing all rows instead of the first ROW_LIMIT
   sectionChoice: new Map(), // section key -> true (open) or false (closed), set by the user
 };
 
+let searchTimer;
 const $ = (id) => document.getElementById(id);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -90,7 +94,10 @@ function render() {
   const clients = new Set(state.items.map((i) => i.client));
 
   $("subtitle").textContent =
-    `${formatLongDate(state.today)} · ${state.items.length} jobs across ${clients.size} clients`;
+    `${formatLongDate(state.today)} · ${plural(state.items.length, "job", "jobs")} across ${plural(clients.size, "client", "clients")}`;
+
+  // A detail that was open on a row the filters now hide should not pop open again later.
+  if (state.openRow && !visible.some((i) => i.id === state.openRow)) state.openRow = null;
 
   $("tiles").innerHTML = renderTiles(groups, state.view);
   $("chase").innerHTML = renderChase(chaseCounts(needsAction(groups), state.people), state.filters, filtered);
@@ -102,10 +109,10 @@ function render() {
 
   renderResultBar(shown, filtered);
   updateFilterChrome(state.filters);
-  writeUrl(state.filters, state.view, state.dataset);
 
   if (filtered && shown === 0) {
     $("sections").innerHTML = renderNoMatch(state.filters, state.people, state.view ? VIEWS[state.view].label : "");
+    writeUrl(state.filters, state.view, state.dataset);
     return { shown };
   }
 
@@ -118,6 +125,7 @@ function render() {
     filtered,
   };
   $("sections").innerHTML = keys.map((key) => renderSection(key, groups[key], ctx)).join("");
+  writeUrl(state.filters, state.view, state.dataset);
 
   return { shown };
 }
@@ -136,14 +144,18 @@ function announce(message) {
 }
 
 function setView(view, focusSelector) {
+  flushSearch();
   state.view = state.view === view ? "" : view;
+  state.viewFromChip = false;
   const { shown } = renderKeepingFocus(focusSelector);
   announce(state.view ? `Showing ${VIEWS[state.view].label}: ${plural(shown, "job", "jobs")}` : `Showing all sections: ${plural(shown, "job", "jobs")}`);
 }
 
 function clearAll(focusSelector = "#f-q") {
+  clearTimeout(searchTimer);
   state.filters = { ...EMPTY_FILTERS };
   state.view = "";
+  state.viewFromChip = false;
   writeControls(state.filters);
   const { shown } = renderKeepingFocus(focusSelector);
   announce(`Filters cleared: ${plural(shown, "job", "jobs")}`);
@@ -152,12 +164,21 @@ function clearAll(focusSelector = "#f-q") {
 /* ---------- Events ---------- */
 
 function onFiltersChange() {
+  clearTimeout(searchTimer);
   state.filters = readControls();
   const { shown } = render();
   announce(shown ? `${plural(shown, "job", "jobs")} match` : "No jobs match these filters");
 }
 
-let searchTimer;
+/**
+ * Search is debounced. Before any other action changes state, take the latest typed text,
+ * so a quick click right after typing never writes an older query back into the box.
+ */
+function flushSearch() {
+  clearTimeout(searchTimer);
+  state.filters.q = $("f-q").value;
+}
+
 function onSearchInput() {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(onFiltersChange, 150);
@@ -172,14 +193,20 @@ function onOverviewClick(event) {
   const owner = event.target.closest("[data-chase-owner]");
   const client = event.target.closest("[data-chase-client]");
   if (!owner && !client) return;
+  flushSearch();
 
   const field = owner ? "owner" : "client";
   const value = owner ? owner.dataset.chaseOwner : client.dataset.chaseClient;
   const on = state.filters[field] !== value;
   state.filters[field] = on ? value : "";
-  if (on) state.view = "needs";
-  // Turning the last chase chip off returns to the full list it came from.
-  else if (state.view === "needs" && !state.filters.owner && !state.filters.client) state.view = "";
+  if (on && state.view !== "needs") {
+    state.view = "needs";
+    state.viewFromChip = true;
+  } else if (!on && state.viewFromChip && !state.filters.owner && !state.filters.client) {
+    // Turning the last chip off undoes the view the chip chose, not one the user chose.
+    state.view = "";
+    state.viewFromChip = false;
+  }
   writeControls(state.filters);
 
   const attr = owner ? "data-chase-owner" : "data-chase-client";
@@ -198,6 +225,10 @@ function onResultBarClick(event) {
 function onSectionsClick(event) {
   if (event.target.closest('[data-action="clear-all"]')) {
     clearAll();
+    return;
+  }
+  if (event.target.closest('[data-action="reload"]')) {
+    location.reload();
     return;
   }
   const showAll = event.target.closest("[data-show-all]");
@@ -251,9 +282,10 @@ function bindEvents() {
   $("result-bar").addEventListener("click", onResultBarClick);
   $("sections").addEventListener("click", onSectionsClick);
 
-  // "/" jumps to search, as in most work trackers.
+  // "/" jumps to search, as in most work trackers. Ignored with modifiers or while composing text.
   document.addEventListener("keydown", (e) => {
-    if (e.key === "/" && !e.target.closest("input, select, textarea")) {
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (!e.target.closest("input, select, textarea, [contenteditable]")) {
       e.preventDefault();
       $("f-q").focus();
     }
@@ -263,18 +295,35 @@ function bindEvents() {
 // The theme toggle works even if the data fails to load.
 initTheme(document.getElementById("theme-toggle"));
 
+async function getJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  return res.json();
+}
+
+function showLoadError() {
+  $("filters").hidden = true;
+  document.querySelector(".overview").hidden = true;
+  $("result-bar").hidden = true;
+  $("subtitle").textContent = "Something went wrong";
+  $("sections").innerHTML = renderLoadError();
+  $("sections").addEventListener("click", onSectionsClick);
+  announce("The work list could not be loaded");
+}
+
 async function main() {
   const [work, directory] = await Promise.all([
-    fetch("data/work-items.json").then((r) => r.json()),
-    fetch("data/people-and-clients.json").then((r) => r.json()),
+    getJson("data/work-items.json"),
+    getJson("data/people-and-clients.json"),
   ]);
-  const param = new URLSearchParams(location.search).get("state") ?? "normal";
-  state.dataset = DATASETS.has(param) ? param : "normal";
-  state.today = work.today;
-  state.items = datasetFor(state.dataset, work.items);
-  state.people = indexPeople(directory.people);
+  if (!isIsoDate(work?.today)) throw new Error("work-items.json has no valid 'today' date");
 
-  populateFilters(directory, state.items);
+  state.dataset = datasetName(new URLSearchParams(location.search).get("state"));
+  state.today = work.today;
+  state.items = datasetFor(state.dataset, normalizeItems(work.items));
+  state.people = indexPeople(Array.isArray(directory?.people) ? directory.people : []);
+
+  populateFilters({ people: directory?.people ?? [], clients: directory?.clients ?? [] }, state.items);
   const fromUrl = readUrl();
   state.filters = fromUrl.filters;
   state.view = fromUrl.view;
@@ -283,9 +332,11 @@ async function main() {
   renderStateLinks();
   bindEvents();
   render();
+  document.body.classList.remove("is-loading");
 }
 
 main().catch((err) => {
   console.error(err);
-  $("subtitle").textContent = "The work list could not be loaded. Refresh the page to try again.";
+  document.body.classList.remove("is-loading");
+  showLoadError();
 });

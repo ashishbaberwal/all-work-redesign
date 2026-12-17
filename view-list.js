@@ -3,6 +3,7 @@
 import { esc, idPart } from "./dom.js";
 import {
   ROW_LIMIT,
+  labelFor,
   STATUS_LABELS,
   PRIORITY_LABELS,
   relativeDue,
@@ -11,7 +12,7 @@ import {
   ownerName,
 } from "./logic.js";
 
-export const SECTION_META = {
+const SECTION_META = {
   late: { title: "Late", noun: "late jobs", collapsible: false, empty: "Nothing is late." },
   blocked: { title: "Blocked", noun: "blocked jobs", collapsible: false, empty: "Nothing is blocked." },
   today: { title: "Due today", noun: "jobs due today", collapsible: false, empty: "Nothing is due today." },
@@ -21,7 +22,7 @@ export const SECTION_META = {
 };
 
 /** Short line under each section title, built from the data's own "today". */
-export function sectionHint(key, today) {
+function sectionHint(key, today) {
   const plus = (n) => {
     const [y, m, d] = today.split("-").map(Number);
     return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
@@ -43,12 +44,12 @@ function dueCell(item, section, today) {
     return `<span class="due due--done">Done</span>`;
   }
   const days = daysUntil(item.due, today);
-  const tone = days < 0 ? "late" : days === 0 ? "today" : "upcoming";
+  const tone = Number.isNaN(days) ? "none" : days < 0 ? "late" : days === 0 ? "today" : "upcoming";
   return `<span class="due due--${tone}">${esc(relativeDue(item.due, today))}</span>`;
 }
 
 function statusPill(status) {
-  return `<span class="status status--${esc(status)}">${esc(STATUS_LABELS[status] ?? status)}</span>`;
+  return `<span class="status status--${idPart(status)}">${esc(labelFor(STATUS_LABELS, status))}</span>`;
 }
 
 function priorityFlag(priority) {
@@ -60,35 +61,40 @@ function chaseLine(item, people) {
   if (item.status === "client_review") {
     return `${esc(item.client)}: the job is waiting on client review`;
   }
-  return item.owners.map((o) => esc(ownerName(o, people))).join(", ");
+  return item.owners.length ? item.owners.map((o) => esc(ownerName(o, people))).join(", ") : "Nobody assigned yet";
 }
 
-function rowDetail(item, people, detailId) {
-  const owners = item.owners
-    .map((o) => {
-      const p = people[o];
-      return p ? `${esc(p.name)} <span class="muted">(${esc(p.role)})</span>` : esc(o);
-    })
-    .join("<br>");
+function rowDetail(item, people, detailId, open) {
+  const owners = item.owners.length
+    ? item.owners
+      .map((o) => {
+        const p = people[o];
+        return p ? `${esc(p.name)} <span class="muted">(${esc(p.role)})</span>` : esc(o);
+      })
+      .join("<br>")
+    : "Nobody assigned";
   return `
-    <div class="job__detail" id="${detailId}" hidden>
+    <div class="job__detail" id="${detailId}"${open ? "" : " hidden"}>
       <dl class="facts">
         <div><dt>ID</dt><dd class="mono">${esc(item.id)}</dd></div>
-        <div><dt>Type</dt><dd>${esc(item.type)}</dd></div>
+        <div><dt>Type</dt><dd>${esc(item.type || "Not set")}</dd></div>
         <div><dt>Due</dt><dd>${esc(formatFullDate(item.due))}</dd></div>
-        <div><dt>Priority</dt><dd>${esc(PRIORITY_LABELS[item.priority] ?? item.priority)}</dd></div>
-        <div><dt>Status</dt><dd>${esc(STATUS_LABELS[item.status] ?? item.status)}</dd></div>
+        <div><dt>Priority</dt><dd>${esc(labelFor(PRIORITY_LABELS, item.priority))}</dd></div>
+        <div><dt>Status</dt><dd>${esc(labelFor(STATUS_LABELS, item.status))}</dd></div>
         <div><dt>Owners</dt><dd>${owners}</dd></div>
         <div class="facts__wide"><dt>Chase</dt><dd>${chaseLine(item, people)}</dd></div>
       </dl>
     </div>`;
 }
 
-export function renderRow(item, section, ctx) {
+function renderRow(item, section, ctx) {
   const { today, people, openRow } = ctx;
   const base = `job-${idPart(item.id)}`;
   const open = openRow === item.id;
-  const owners = item.owners.map((o) => esc(ownerName(o, people))).join(", ");
+  const owners = item.owners.length
+    ? item.owners.map((o) => esc(ownerName(o, people))).join(", ")
+    : `<span class="muted">Unassigned</span>`;
+  const brand = item.brand ? ` · ${esc(item.brand)}` : "";
   return `
     <li class="job${section === "done" ? " job--done" : ""}${open ? " is-open" : ""}">
       <button type="button" class="job__summary" id="${base}" data-row="${esc(item.id)}"
@@ -96,14 +102,14 @@ export function renderRow(item, section, ctx) {
         ${dueCell(item, section, today)}
         <span class="job__main">
           <span class="job__title">${esc(item.title)}</span>
-          <span class="job__meta">${esc(item.client)} · ${esc(item.brand)}</span>
+          <span class="job__meta">${esc(item.client)}${brand}</span>
         </span>
         <span class="job__status">${statusPill(item.status)}</span>
         <span class="job__owners">${owners}</span>
         ${priorityFlag(item.priority)}
         <span class="job__chevron" aria-hidden="true"></span>
       </button>
-      ${rowDetail(item, people, `${base}-detail`).replace(" hidden>", open ? ">" : " hidden>")}
+      ${rowDetail(item, people, `${base}-detail`, open)}
     </li>`;
 }
 

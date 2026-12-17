@@ -1,12 +1,7 @@
 // Summary tiles (questions 1 and 2) and the chase strip (question 3).
 
 import { esc } from "./dom.js";
-
-export const VIEWS = {
-  needs: { label: "Needs action", sections: ["late", "blocked"] },
-  today: { label: "Due today", sections: ["today"] },
-  next7: { label: "Next 7 days", sections: ["next7"] },
-};
+import { VIEWS } from "./logic.js";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -47,14 +42,14 @@ export function renderTiles(groups, activeView) {
   ].join("");
 }
 
+// The visible text is the accessible name (so voice control matches what is on screen);
+// hidden words only add context after it.
 function chip(kind, entry, active, extra = "") {
-  const label = kind === "owner" ? "owner" : "client";
   return `
     <li><button type="button" class="chip${active ? " is-active" : ""}" data-chase-${kind}="${esc(entry.key)}"
-      aria-pressed="${active}"
-      aria-label="${esc(entry.name)}: ${plural(entry.count, "job needs", "jobs need")} action${extra ? `, ${extra}` : ""}. Filter by this ${label}.">
+      aria-pressed="${active}">
       <span class="chip__name">${esc(entry.name)}</span>
-      <span class="chip__count">${entry.count}</span>
+      <span class="chip__count">${entry.count}<span class="visually-hidden"> ${entry.count === 1 ? "job needs" : "jobs need"} action</span></span>
       ${extra ? `<span class="chip__extra">${esc(extra)}</span>` : ""}
     </button></li>`;
 }
