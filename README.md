@@ -54,8 +54,18 @@ I used an AI coding agent (Kiro) as a pair programmer, working milestone by mile
 
 - **I decided** the three questions, the section rules, what to cut, group and hide, and the chase-the-client rule for jobs in client review. The agent drafted code against those decisions, and I reviewed each milestone in the browser.
 - **Tests first:** the grouping, sorting, filtering, chase and overload logic is in `logic.js` as pure functions. A Node test asserts the PRD's counts (10 / 3 / 5 / 12 / 11 / 9, Needs action 13) before any UI was built.
-- **Independent review:** separate agent sessions audited accessibility (keyboard, contrast in both themes, ARIA) and critiqued the design in a real browser. I fixed the findings in M7.
+- **Independent review:** a separate agent session audited accessibility in a real browser: keyboard paths, measured contrast in both themes, ARIA, and widths from 320 to 1440 px. It found a clipped focus ring on phone cards, field borders under 3:1, and titles crushed between 700 and 860 px. All of these were fixed in M7. A second session, a design critique, failed on a network error, so I did that pass myself from screenshots.
 - **Verification:** each milestone was checked in a headless browser for console errors and for horizontal scroll at 360 px, in all three states.
+
+## Screenshots
+
+| Laptop, dark | Phone, light | Phone, dark |
+| --- | --- | --- |
+| ![Laptop in dark theme](docs/screenshots/laptop-dark.png) | ![Phone in light theme](docs/screenshots/phone-light.png) | ![Phone in dark theme](docs/screenshots/phone-dark.png) |
+
+| Overloaded (250 jobs) | Empty | No match |
+| --- | --- | --- |
+| ![250 jobs, 15 rows per section and Show all](docs/screenshots/overload.png) | ![Empty state: No work yet](docs/screenshots/empty-dark.png) | ![No jobs match these filters](docs/screenshots/no-match-phone.png) |
 
 ## Run it
 
