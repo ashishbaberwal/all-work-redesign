@@ -32,6 +32,7 @@
   --surface-sunk: #ebe7d9;
   --rule: #ddd8c8;
   --rule-strong: #c9c3b0;
+  --field-border: #857e6d; /* 3:1 against fields and page */
   --ink: #23211c;
   --ink-soft: #4f4b42;
   --muted: #6e695d;
@@ -60,6 +61,7 @@
     --surface-sunk: #2b2823;
     --rule: #37332c;
     --rule-strong: #4c473e;
+    --field-border: #857d6f;
     --ink: #ede8db;
     --ink-soft: #cbc5b6;
     --muted: #9f998b;
@@ -84,6 +86,7 @@
   --surface-sunk: #2b2823;
   --rule: #37332c;
   --rule-strong: #4c473e;
+  --field-border: #857d6f;
   --ink: #ede8db;
   --ink-soft: #cbc5b6;
   --muted: #9f998b;
@@ -164,7 +167,7 @@ button, input, select { font: inherit; color: inherit; }
 
 /* Demo data switcher: small and out of the way, but visible to reviewers */
 .states { display: flex; align-items: center; gap: var(--s-1); font-size: var(--t-xs); }
-.states__label { color: var(--muted); margin-right: var(--s-1); }
+.states__label { color: var(--ink-soft); margin-right: var(--s-1); }
 .states a {
   padding: var(--s-1) var(--s-2);
   border-radius: var(--radius-pill);
@@ -298,7 +301,7 @@ h1 {
 /* Due text: words carry the meaning, colour and weight reinforce it */
 .due { font: italic var(--t-md)/1.2 var(--serif); color: var(--ink-soft); }
 .due--late { color: var(--late); font-style: normal; font-weight: 500; font-family: var(--sans); font-size: var(--t-sm); }
-.due--late::before { content: "● "; font-size: 0.7em; vertical-align: 0.15em; }
+.due--late::before { content: "● "; content: "● " / ""; font-size: 0.7em; vertical-align: 0.15em; }
 .due--today { color: var(--today); font-style: normal; font-weight: 500; font-family: var(--sans); font-size: var(--t-sm); }
 .due--done { color: var(--done); }
 
@@ -317,11 +320,11 @@ h1 {
   white-space: nowrap;
 }
 .status--blocked { background: var(--blocked-bg); color: var(--blocked); }
-.status--blocked::before { content: "⊘"; }
+.status--blocked::before { content: "⊘"; content: "⊘" / ""; }
 .status--client_review { background: var(--review-bg); color: var(--review); }
-.status--client_review::before { content: "↗"; }
+.status--client_review::before { content: "↗"; content: "↗" / ""; }
 .status--done { background: var(--done-bg); color: var(--done); }
-.status--done::before { content: "✓"; }
+.status--done::before { content: "✓"; content: "✓" / ""; }
 
 .flag {
   font-size: var(--t-xs);
@@ -330,9 +333,9 @@ h1 {
   text-transform: uppercase;
 }
 .flag--urgent { color: var(--late); }
-.flag--urgent::before { content: "!! "; }
+.flag--urgent::before { content: "!! "; content: "!! " / ""; }
 .flag--high { color: var(--ink); }
-.flag--high::before { content: "! "; }
+.flag--high::before { content: "! "; content: "! " / ""; }
 
 /* Row detail */
 .job__detail { padding: var(--s-2) var(--s-2) var(--s-4) calc(7.5rem + var(--s-4) + var(--s-2)); background: var(--surface); }
@@ -435,7 +438,7 @@ h1 {
   font-weight: 600;
 }
 .chip__extra { color: var(--review); padding-right: var(--s-2); }
-.chip__extra::before { content: "↗ "; }
+.chip__extra::before { content: "↗ "; content: "↗ " / ""; }
 .chip.is-active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .chip.is-active .chip__count { background: var(--bg); color: var(--ink); }
 .chip.is-active .chip__extra { color: var(--bg); }
@@ -486,7 +489,7 @@ h1 {
 .filters select {
   height: 2.5rem;
   padding: 0 var(--s-3);
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
@@ -501,7 +504,7 @@ h1 {
 .button {
   height: 2.5rem;
   padding: 0 var(--s-4);
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius);
   background: var(--surface);
   font-size: var(--t-sm);
@@ -510,7 +513,7 @@ h1 {
   white-space: nowrap;
 }
 .button:hover:not(:disabled) { border-color: var(--ink-soft); }
-.button:disabled { color: var(--muted); cursor: default; opacity: 0.7; }
+.button:disabled { color: var(--muted); border-color: var(--rule-strong); cursor: default; }
 .button--quiet { background: none; }
 .filters__badge {
   display: inline-block;
@@ -578,6 +581,27 @@ h1 {
 }
 
 /* ==========================================================================
+   Tablet and small laptop: status and owners share a column so titles keep room
+   ========================================================================== */
+@media (min-width: 700px) and (max-width: 1023.98px) {
+  .job__summary {
+    grid-template-columns: 6.5rem minmax(0, 1fr) 10rem 4.5rem 1rem;
+    grid-template-areas:
+      "due main status prio chev"
+      "due main owners prio chev";
+    row-gap: var(--s-1);
+  }
+  .due { grid-area: due; }
+  .job__main { grid-area: main; }
+  .job__status { grid-area: status; }
+  .job__owners { grid-area: owners; }
+  .job__priority { grid-area: prio; }
+  .job__chevron { grid-area: chev; }
+  .job__detail { padding-left: calc(6.5rem + var(--s-4) + var(--s-2)); }
+  .tile__count { font-size: 2rem; }
+}
+
+/* ==========================================================================
    Phone: below 700 px rows become cards, filters fold behind a button
    ========================================================================== */
 @media (max-width: 699.98px) {
@@ -597,7 +621,7 @@ h1 {
     gap: var(--s-2);
     height: 2.5rem;
     padding: 0 var(--s-3);
-    border: 1px solid var(--rule-strong);
+    border: 1px solid var(--field-border);
     border-radius: var(--radius);
     background: var(--surface);
     font-size: var(--t-sm);
@@ -627,7 +651,8 @@ h1 {
 
   /* Rows as cards */
   .jobs { display: grid; gap: var(--s-2); padding-top: var(--s-2); }
-  .job { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+  .job { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); }
+  .job__summary { border-radius: var(--radius); }
   .job__summary {
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:

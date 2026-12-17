@@ -5,7 +5,7 @@ import { STATUS_LABELS, PRIORITY_LABELS } from "./logic.js";
 
 export function renderEmpty() {
   return `
-    <div class="state state--empty" role="status">
+    <div class="state state--empty">
       <h2 class="state__title">No work yet</h2>
       <p class="state__text">When jobs are added they will appear here, grouped by what is late, due today and coming up.</p>
     </div>`;
@@ -26,7 +26,7 @@ function describeFilters(filters, people, viewLabel) {
 export function renderNoMatch(filters, people, viewLabel) {
   const parts = describeFilters(filters, people, viewLabel);
   return `
-    <div class="state state--nomatch" role="status">
+    <div class="state state--nomatch">
       <h2 class="state__title">No jobs match these filters</h2>
       <p class="state__text">Nothing fits ${parts.length ? parts.join(", ") : "the current filters"}. The jobs are still here; try fewer filters.</p>
       <button type="button" class="button" data-action="clear-all">Clear filters</button>

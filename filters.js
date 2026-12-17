@@ -57,8 +57,10 @@ export function readUrl() {
   return { filters, view };
 }
 
-export function writeUrl(filters, view) {
+export function writeUrl(filters, view, dataset = "normal") {
   const params = new URLSearchParams(location.search);
+  // Keep ?state= only when it names a real demo state other than the default.
+  dataset === "normal" ? params.delete("state") : params.set("state", dataset);
   for (const f of FIELDS) {
     const v = String(filters[f] ?? "").trim();
     v ? params.set(f, v) : params.delete(f);

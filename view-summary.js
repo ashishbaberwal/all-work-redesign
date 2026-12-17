@@ -52,7 +52,7 @@ function chip(kind, entry, active, extra = "") {
   return `
     <li><button type="button" class="chip${active ? " is-active" : ""}" data-chase-${kind}="${esc(entry.key)}"
       aria-pressed="${active}"
-      aria-label="${esc(entry.name)}: ${plural(entry.count, "job", "jobs")} need action${extra ? `, ${extra}` : ""}. Filter by this ${label}.">
+      aria-label="${esc(entry.name)}: ${plural(entry.count, "job needs", "jobs need")} action${extra ? `, ${extra}` : ""}. Filter by this ${label}.">
       <span class="chip__name">${esc(entry.name)}</span>
       <span class="chip__count">${entry.count}</span>
       ${extra ? `<span class="chip__extra">${esc(extra)}</span>` : ""}

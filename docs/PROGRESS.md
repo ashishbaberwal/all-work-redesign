@@ -8,7 +8,7 @@ Run: `python3 -m http.server 8000`. Test: `npm test` (or `node tests/logic.test.
 - [x] M4 Filters and search
 - [x] M5 Empty, no-match and overloaded states
 - [x] M6 Themes and phone layout
-- [ ] M7 Accessibility and polish (360px and 1440px, both themes)
+- [x] M7 Accessibility and polish (checked 320, 360, 700, 768, 1024, 1440 px in both themes; no console errors)
 - [ ] M8 README
 - [ ] M9 Deploy and live link
 

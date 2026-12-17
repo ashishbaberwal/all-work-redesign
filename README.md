@@ -1,58 +1,83 @@
-# Frontend assignment: "What do I do first?"
+# All work: “What do I do first?”
 
-This repo is a working copy of one screen from a production studio's work tracker: **All work**, a list of 50 jobs across 5 clients. Every item has the same visual weight, so the late and blocked work hides among the rest.
+A redesign of the **All work** screen of a studio work tracker, so a producer opening it at 10 am can see what is late, what is due, and who to chase, in seconds.
 
-![The starting screen](docs/starting-screen.png)
+**Live:** _deploy link added in M9_ · **Repo:** https://github.com/ashishbaberwal/all-work-redesign
 
-All names, clients and brands in this repo are made up.
+| Before | After |
+| --- | --- |
+| ![The starting screen: one flat table of 50 jobs](docs/starting-screen.png) | ![The redesign: summary tiles, chase strip and urgency sections](docs/screenshots/laptop-light.png) |
 
-## Your task
+## The three questions
 
-**1. Decide what matters (in your notes).** Write down the 3 questions a person opening this screen at 10 am most wants answered.
+The user is a producer or account lead deciding what to do first at 10 am.
 
-**2. Redesign the screen so each of those questions can be answered in under 5 seconds.** You may remove, group, hide behind a click, or reorder anything. You may not drop information the person needs.
+1. **What is late or blocked?** It needs action now.
+2. **What is due today, and in the next 7 days?** It sets the order of the day.
+3. **Who do I chase?** The owner, or the client when the job is waiting on client review.
 
-**3. Build it here.** Change this page in place: HTML/CSS/JS, or move it to React or any framework you like. It must:
+Each one has a fixed place on the screen: the **Needs action** tile and the Late and Blocked sections (1), the **Due today** and **Next 7 days** tiles and sections (2), and the **Who to chase** strip (3).
 
-- work on a laptop screen and a phone screen, in light and dark themes
-- read the real data from `data/` (filters must work on the data, not on a hard-coded mockup)
-- show three states: normal, empty (no data), and overloaded (5x the normal data)
+## What changed and why
 
-**Time:** about 5 hours in total. Take up to 5 days.
+**Grouped.** The flat 50-row table became sections in order of urgency: Late, Blocked, Due today, Next 7 days, Later, Done. Each job sits in one section (first match: Done, Late, Blocked, Due today, Next 7 days, Later), so position tells you urgency before you read anything. A job that is both late and blocked sits in Late and keeps its Blocked label. Within a section, jobs sort by due date (most days late first), then priority.
 
-**AI tools are allowed.** Add a short note on how you used them.
+**Added.** Three summary tiles, *Needs action 13*, *Due today 5* and *Next 7 days 12*, answer questions 1 and 2 at a glance. Pressing a tile filters the list to its sections. A **Who to chase** strip counts the Needs action jobs by owner (full name) and by client, and each chip filters the list. Client chips also say how many of those jobs are *in client review*, because those are chased with the client, not the owner. Each row's detail has a **Chase** line saying exactly that.
+
+**Moved.** The due date moved to the left and became words: “3 days late”, “Today”, “in 4 days”. The reader does no date arithmetic. Client and brand merged onto one line under the title.
+
+**Hidden behind a click.** ID, type, the full due date, the priority in words, and owner roles. They are needed sometimes, not for triage. Nothing was dropped: every field is still on the page.
+
+**Quietened.** Priority shows on the row only when it is High or Urgent. It stands out because it is rare. Normal and Low go in the detail.
+
+**Collapsed.** Later and Done, with their counts. They are not today's work. While filtering they open, so matches are never hidden.
+
+**Removed.** The placeholder sidebar links (Shoots, Post, Deliveries, Admin, Hiring) went nowhere. The client links became the Client filter.
+
+**Not invented.** The data has no reason for a block, so the screen shows none.
+
+## Behaviour
+
+- **Today is 20 Nov 2026**, read from `data/work-items.json`, never the device clock.
+- **Filters:** client, owner (full name), status, priority and search (title, ID, client, brand, type, owner name). They combine and update every count, the tiles and the chase strip included. *Clear filters (n)* resets them in one click. Filter state lives in the URL, so a view can be shared. `/` focuses search and `Escape` clears it.
+- **States:** a *Demo data* switcher in the top bar, or `?state=empty` (“No work yet”) and `?state=overload` (the 50 real jobs repeated to 250, with unique IDs). Each section shows 15 rows, then *Show all*. A filter with no matches gets its own message naming the filters, so it is never mistaken for an empty workspace.
+- **Themes:** light and dark from one set of colour tokens. The page follows the device until you pick one, then remembers it.
+- **Phone:** below 700 px rows become cards and filters fold behind a *Filters* button. There is no sideways scroll at 360 px.
+- **Accessibility:** lateness, blocked, client review and priority are always words, with shape and colour only as reinforcement. Everything works by keyboard with visible focus. Sections are headed regions, rows are disclosure buttons, and filter results are announced to screen readers.
+- **Consistency:** one 4 px spacing scale, five type sizes, and semantic colour tokens in `styles.css`.
+
+No fields were added to the data.
+
+## How AI was used
+
+I used an AI coding agent (Kiro) as a pair programmer, working milestone by milestone with a commit for each, so the history shows how the design developed.
+
+- **I decided** the three questions, the section rules, what to cut, group and hide, and the chase-the-client rule for jobs in client review. The agent drafted code against those decisions, and I reviewed each milestone in the browser.
+- **Tests first:** the grouping, sorting, filtering, chase and overload logic is in `logic.js` as pure functions. A Node test asserts the PRD's counts (10 / 3 / 5 / 12 / 11 / 9, Needs action 13) before any UI was built.
+- **Independent review:** separate agent sessions audited accessibility (keyboard, contrast in both themes, ARIA) and critiqued the design in a real browser. I fixed the findings in M7.
+- **Verification:** each milestone was checked in a headless browser for console errors and for horizontal scroll at 360 px, in all three states.
 
 ## Run it
 
-No install needed. From this folder:
+No install and no build step.
 
 ```bash
-python3 -m http.server 8000
-# or: npx serve .
+python3 -m http.server 8000     # then open http://localhost:8000
+node tests/logic.test.js        # or: npm test
 ```
 
-Then open http://localhost:8000. (Opening `index.html` directly won't load the data, because browsers block `fetch` from `file://`.)
+`index.html` must be served, because browsers block `fetch` from `file://`.
 
-## The data
+## Files
 
-- `data/work-items.json`: `today` (treat this as the current date) and the 50 `items`. Each has `id`, `title`, `client`, `brand`, `type`, `status` (`todo`, `in_progress`, `client_review`, `blocked`, `done`), `priority` (`low`, `normal`, `high`, `urgent`), `owners` (initials) and `due` (YYYY-MM-DD).
-- `data/people-and-clients.json`: who the initials belong to, and each client's brands.
+| File | Role |
+| --- | --- |
+| `logic.js` | Pure functions: sections, sorting, relative dates, filters, chase counts, overload data |
+| `app.js` | State, rendering and events |
+| `view-list.js`, `view-summary.js`, `view-states.js` | HTML for sections and rows, tiles and chase strip, empty and no-match states |
+| `filters.js` | Filter controls and URL sync |
+| `theme.js` | Theme toggle |
+| `tests/logic.test.js` | Node tests for counts, sorting, filters and states |
+| `docs/PROGRESS.md` | Milestone checklist |
 
-You may add fields if your design needs them; say which and why.
-
-## How to submit
-
-1. Click **Use this template** (or fork) to make your own copy, and work there. Please don't open pull requests against this repo.
-2. Commit as you go: we read your commit history to see how the design changed.
-3. Deploy it (Vercel, Netlify or GitHub Pages) and send us:
-   - the link to your repo
-   - the live link
-   - a short note (max 1 page): your 3 questions, and what you removed, grouped and moved, and why.
-
-## What we look at
-
-- **Clarity and hierarchy:** the 3 questions are answerable at a glance; late work is obvious without reading.
-- **What you cut or grouped, and why:** clear reasons tied to what the person needs.
-- **Built page quality:** the live link works on phone and laptop, with real data and both themes.
-- **States and real data:** empty and overloaded states handled well.
-- **Consistency:** the same spacing, type sizes and colours throughout.
+All names, clients and brands are made up.

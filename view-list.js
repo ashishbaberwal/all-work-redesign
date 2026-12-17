@@ -115,7 +115,7 @@ export function renderSection(key, items, ctx) {
   // A section the user toggled keeps their choice.
   const chosen = ctx.sectionChoice.get(key);
   const collapsed = meta.collapsible && (chosen !== undefined ? !chosen : !ctx.filtered);
-  const count = `<span class="section__count">${items.length}</span>`;
+  const count = `<span class="section__count">${items.length}<span class="visually-hidden"> ${items.length === 1 ? "job" : "jobs"}</span></span>`;
 
   const title = meta.collapsible
     ? `<button type="button" class="section__toggle" data-toggle-section="${key}"

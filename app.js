@@ -75,6 +75,7 @@ function renderEmptyPage() {
   document.querySelector(".overview").hidden = true;
   $("result-bar").hidden = true;
   $("sections").innerHTML = renderEmpty();
+  writeUrl(EMPTY_FILTERS, "", state.dataset); // no filters to keep when there is no data
   return { shown: 0 };
 }
 
@@ -101,7 +102,7 @@ function render() {
 
   renderResultBar(shown, filtered);
   updateFilterChrome(state.filters);
-  writeUrl(state.filters, state.view);
+  writeUrl(state.filters, state.view, state.dataset);
 
   if (filtered && shown === 0) {
     $("sections").innerHTML = renderNoMatch(state.filters, state.people, state.view ? VIEWS[state.view].label : "");
@@ -153,7 +154,7 @@ function clearAll(focusSelector = "#f-q") {
 function onFiltersChange() {
   state.filters = readControls();
   const { shown } = render();
-  announce(`${plural(shown, "job", "jobs")} match`);
+  announce(shown ? `${plural(shown, "job", "jobs")} match` : "No jobs match these filters");
 }
 
 let searchTimer;
@@ -177,6 +178,8 @@ function onOverviewClick(event) {
   const on = state.filters[field] !== value;
   state.filters[field] = on ? value : "";
   if (on) state.view = "needs";
+  // Turning the last chase chip off returns to the full list it came from.
+  else if (state.view === "needs" && !state.filters.owner && !state.filters.client) state.view = "";
   writeControls(state.filters);
 
   const attr = owner ? "data-chase-owner" : "data-chase-client";
@@ -187,7 +190,8 @@ function onOverviewClick(event) {
 
 function onResultBarClick(event) {
   const action = event.target.closest("[data-action]")?.dataset.action;
-  if (action === "all-sections") setView(state.view, "#sections");
+  // Focus returns to the tile that was filtering, which is now un-pressed.
+  if (action === "all-sections") setView(state.view, `.tile[data-view="${state.view}"]`);
   if (action === "clear-all") clearAll();
 }
 
