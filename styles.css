@@ -3,6 +3,7 @@
    ========================================================================== */
 :root {
   /* Spacing: 4 px base */
+  --s-0: 0.125rem; /* 2: hairline insets only (pill padding, focus offsets) */
   --s-1: 0.25rem;  /* 4  */
   --s-2: 0.5rem;   /* 8  */
   --s-3: 0.75rem;  /* 12 */
@@ -16,7 +17,7 @@
   --t-sm: 0.875rem;  /* 14: body, rows */
   --t-md: 1rem;      /* 16: due text, inputs */
   --t-lg: 1.375rem;  /* 22: section titles */
-  --t-xl: 2.5rem;    /* 40: page title, tile numbers */
+  --t-xl: 2.5rem;    /* 40: page title, tile numbers (32 on phones, see below) */
 
   --serif: "Newsreader", Georgia, "Times New Roman", serif;
   --sans: "Inter", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -49,37 +50,14 @@
   --done-bg: #e3ead8;
   --focus: #1f5fbf;
   --on-strong: #ffffff; /* text on filled late/blocked badges */
+  --pressed-bg: var(--ink); /* pressed tile */
+  --pressed-ink: var(--bg);
+  --due-col: 7.5rem; /* width of the due-text column, shared by rows and row details */
 
   color-scheme: light;
 }
 
-/* Colour: dark. Used when the device asks for it, unless the user picked light. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #191815;
-    --surface: #221f1b;
-    --surface-sunk: #2b2823;
-    --rule: #37332c;
-    --rule-strong: #4c473e;
-    --field-border: #857d6f;
-    --ink: #ede8db;
-    --ink-soft: #cbc5b6;
-    --muted: #9f998b;
-    --accent: #e3ad6a;
-    --late: #ff8f7f;
-    --late-bg: #3f201b;
-    --blocked: #f0b660;
-    --blocked-bg: #3b2c15;
-    --today: #e9b877;
-    --review: #9dc3e6;
-    --review-bg: #1f2d3a;
-    --done: #a9c98f;
-    --done-bg: #243021;
-    --focus: #84b4ff;
-    --on-strong: #1a0f0c;
-    color-scheme: dark;
-  }
-}
+/* Colour: dark. theme-init.js sets data-theme from the saved choice or the device. */
 :root[data-theme="dark"] {
   --bg: #191815;
   --surface: #221f1b;
@@ -102,6 +80,8 @@
   --done-bg: #243021;
   --focus: #84b4ff;
   --on-strong: #1a0f0c;
+  --pressed-bg: var(--surface-sunk); /* a bright fill would read as an alert in the dark */
+  --pressed-ink: var(--ink);
   color-scheme: dark;
 }
 
@@ -127,6 +107,9 @@ button, input, select { font: inherit; color: inherit; }
   outline-offset: 2px;
   border-radius: var(--radius);
 }
+
+/* [hidden] must win over component display rules (flex, grid) */
+[hidden] { display: none !important; }
 
 .mono { font-family: var(--mono); font-size: var(--t-xs); }
 .muted { color: var(--muted); }
@@ -240,7 +223,7 @@ h1 {
   background: var(--surface-sunk);
   color: var(--ink-soft);
   position: relative;
-  top: -2px;
+  top: calc(-1 * var(--s-0));
 }
 .section--late .section__count { background: var(--late); color: var(--on-strong); }
 .section--blocked .section__count { background: var(--blocked); color: var(--on-strong); }
@@ -281,7 +264,7 @@ h1 {
 .job__summary {
   width: 100%;
   display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr) 8.5rem 11rem 4.5rem 1rem;
+  grid-template-columns: var(--due-col) minmax(0, 1fr) 8.5rem 11rem 4.5rem 1rem;
   align-items: center;
   gap: var(--s-4);
   padding: var(--s-3) var(--s-2);
@@ -309,9 +292,10 @@ h1 {
 /* Due text: words carry the meaning, colour and weight reinforce it */
 .due { font: italic var(--t-md)/1.2 var(--serif); color: var(--ink-soft); }
 .due--late { color: var(--late); font-style: normal; font-weight: 500; font-family: var(--sans); font-size: var(--t-sm); }
-.due--late::before { content: "● "; content: "● " / ""; font-size: 0.7em; vertical-align: 0.15em; }
+.due--late::before { content: "● "; content: "● " / ""; font-size: var(--t-xs); vertical-align: 0.1em; }
 .due--today { color: var(--today); font-style: normal; font-weight: 500; font-family: var(--sans); font-size: var(--t-sm); }
 .due--done { color: var(--done); }
+
 
 /* Status: text label plus a shape, never colour alone */
 .status {
@@ -321,7 +305,7 @@ h1 {
   font-size: var(--t-xs);
   font-weight: 500;
   letter-spacing: 0.02em;
-  padding: 2px var(--s-2);
+  padding: var(--s-0) var(--s-2);
   border-radius: var(--radius-pill);
   background: var(--surface-sunk);
   color: var(--ink-soft);
@@ -332,8 +316,8 @@ h1 {
 .status--client_review { background: var(--review-bg); color: var(--review); }
 .status--client_review::before { content: "↗"; content: "↗" / ""; }
 .status--done { background: var(--done-bg); color: var(--done); }
-.status--other { font-style: italic; }
 .status--done::before { content: "✓"; content: "✓" / ""; }
+.status--other { font-style: italic; } /* a status the app has no label for */
 
 .flag {
   font-size: var(--t-xs);
@@ -347,7 +331,7 @@ h1 {
 .flag--high::before { content: "! "; content: "! " / ""; }
 
 /* Row detail */
-.job__detail { padding: var(--s-2) var(--s-2) var(--s-4) calc(7.5rem + var(--s-4) + var(--s-2)); background: var(--surface); }
+.job__detail { padding: var(--s-2) var(--s-2) var(--s-4) calc(var(--due-col) + var(--s-4) + var(--s-2)); background: var(--surface); }
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
@@ -365,7 +349,7 @@ h1 {
 .overview {
   display: grid;
   gap: var(--s-3);
-  margin-bottom: var(--s-6);
+  margin-bottom: var(--s-5);
 }
 
 .tiles {
@@ -396,16 +380,8 @@ h1 {
 .tile--today .tile__count { color: var(--today); }
 .tile.is-zero .tile__count { color: var(--muted); }
 .tile.is-zero.tile--needs { border-color: var(--field-border); box-shadow: none; }
-.tile[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); box-shadow: none; }
-.tile[aria-pressed="true"] .tile__label,
-.tile[aria-pressed="true"] .tile__detail,
-.tile[aria-pressed="true"] .tile__count { color: var(--bg); }
-:root[data-theme="dark"] .tile[aria-pressed="true"] { background: var(--surface-sunk); border-color: var(--ink); color: var(--ink); }
-:root[data-theme="dark"] .tile[aria-pressed="true"] :is(.tile__label, .tile__detail, .tile__count) { color: var(--ink); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .tile[aria-pressed="true"] { background: var(--surface-sunk); border-color: var(--ink); color: var(--ink); }
-  :root:not([data-theme="light"]) .tile[aria-pressed="true"] :is(.tile__label, .tile__detail, .tile__count) { color: var(--ink); }
-}
+.tile[aria-pressed="true"] { background: var(--pressed-bg); border-color: var(--ink); color: var(--pressed-ink); box-shadow: none; }
+.tile[aria-pressed="true"] :is(.tile__label, .tile__detail, .tile__count) { color: var(--pressed-ink); }
 .tile[aria-pressed="true"]::after {
   content: "Filtering";
   position: absolute;
@@ -448,7 +424,7 @@ h1 {
 .chip__name { font-weight: 500; }
 .chip__count {
   min-width: 1.5rem;
-  padding: 2px var(--s-2);
+  padding: var(--s-0) var(--s-2);
   border-radius: var(--radius-pill);
   background: var(--surface-sunk);
   text-align: center;
@@ -471,7 +447,6 @@ h1 {
   border-radius: var(--radius);
   background: var(--surface-sunk);
 }
-.result-bar[hidden] { display: none; }
 
 .link-button {
   padding: 0;
@@ -494,7 +469,7 @@ h1 {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--s-3);
-  margin-bottom: var(--s-4);
+  margin-bottom: var(--s-5);
 }
 .filters__search { flex: 1 1 16rem; display: flex; flex-direction: column; gap: var(--s-1); }
 .filters__more { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); }
@@ -542,7 +517,6 @@ h1 {
   font-size: var(--t-xs);
   text-align: center;
 }
-.filters__badge[hidden] { display: none; }
 
 /* Show all */
 .section__more { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2) var(--s-4); padding-top: var(--s-3); }
@@ -560,7 +534,6 @@ h1 {
 .state__title { margin: 0 0 var(--s-2); font: 400 var(--t-lg)/1.2 var(--serif); }
 .state__text { margin: 0 auto var(--s-4); max-width: 32rem; color: var(--ink-soft); }
 .state--empty .state__text { margin-bottom: 0; }
-[hidden] { display: none !important; }
 
 /* Reserve the overview's space while data loads, so nothing jumps when it arrives */
 .tiles:empty { min-height: 7.5rem; }
@@ -608,8 +581,9 @@ h1 {
    Tablet and small laptop: status and owners share a column so titles keep room
    ========================================================================== */
 @media (min-width: 700px) and (max-width: 1023.98px) {
+  :root { --due-col: 6.5rem; }
   .job__summary {
-    grid-template-columns: 6.5rem minmax(0, 1fr) 9rem 4.5rem 1rem;
+    grid-template-columns: var(--due-col) minmax(0, 1fr) 9rem 4.5rem 1rem;
     grid-template-areas:
       "due main status prio chev"
       "due main owners prio chev";
@@ -621,8 +595,7 @@ h1 {
   .job__owners { grid-area: owners; }
   .job__priority { grid-area: prio; }
   .job__chevron { grid-area: chev; }
-  .job__detail { padding-left: calc(6.5rem + var(--s-4) + var(--s-2)); }
-  .tile__count { font-size: 2rem; }
+
 }
 
 /* ==========================================================================
@@ -633,25 +606,13 @@ h1 {
   .wordmark { flex: 1 1 auto; }
   .states { order: 3; flex: 1 1 100%; }
   .page { padding: var(--s-5) var(--s-4) var(--s-7); }
-  h1 { font-size: 2rem; }
+  :root { --t-xl: 2rem; }
   .page-head { padding-bottom: var(--s-4); margin-bottom: var(--s-4); }
 
   /* Filters */
   .filters { gap: var(--s-2); }
   .filters__search { flex: 1 1 0; min-width: 0; }
-  .filters__toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s-2);
-    height: 2.5rem;
-    padding: 0 var(--s-3);
-    border: 1px solid var(--field-border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    font-size: var(--t-sm);
-    font-weight: 500;
-    cursor: pointer;
-  }
+  .filters__toggle { display: inline-flex; align-items: center; gap: var(--s-2); }
   .filters__more { display: none; flex: 1 1 100%; }
   .filters.is-open .filters__more {
     display: grid;
@@ -661,13 +622,12 @@ h1 {
   .filters select { min-width: 0; width: 100%; }
   /* 16 px stops iOS Safari zooming the page when a field gets focus */
   .filters input, .filters select { font-size: var(--t-md); }
-  .filters.is-open #filters-clear { grid-column: 1 / -1; }
+  .filters.is-open .filters__clear { grid-column: 1 / -1; }
 
   /* Tiles stay side by side so all three answers fit on one screen */
   .tiles { gap: var(--s-2); }
   .tile { padding: var(--s-3); }
   .tile__label { letter-spacing: 0.04em; }
-  .tile__count { font-size: 2rem; }
   /* Labels reserve two lines so the three numbers line up whatever wraps */
   .tile__label { min-height: 3em; line-height: 1.5; }
   .tile[aria-pressed="true"]::after { content: none; }
@@ -683,8 +643,11 @@ h1 {
     overscroll-behavior-x: contain;
     scrollbar-width: none;
     margin: 0 calc(-1 * var(--s-3));
-    padding: 2px var(--s-3);
+    padding: var(--s-0) var(--s-6) var(--s-0) var(--s-3); /* end padding clears the fade */
     scroll-padding-inline: var(--s-3);
+    /* Fade the right edge so it is clear the row scrolls sideways */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--s-6)), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--s-6)), transparent);
   }
   .chips::-webkit-scrollbar { display: none; }
   .chips > li { flex: none; }
