@@ -20,11 +20,11 @@ Run: `npm start` (or `python3 -m http.server 8000`). Test: `npm test`.
 
 ## Design iterations
 
-What changed in the design after it was first built, and why. Each line names the commit.
+What changed in the design after it was first built, and why. Each line names the commit that holds the result.
 
 | Commit | Before | After | Why |
 | --- | --- | --- | --- |
-| `c488700` (M3) | Tiles and the chase panel side by side | Tiles in a row, chase strip full width below | Side by side, the tiles stretched to the panel's height and the numbers lost weight |
+| During M3, before `c488700` | Tiles and the chase panel side by side | Tiles in a row, chase strip full width below | Side by side, the tiles stretched to the panel's height and the numbers lost weight |
 | `df5334d` (M7) | Six fixed columns from 700 px up | Status and owners stacked in one column from 700 to 1023 px | At 700 to 860 px titles wrapped one word per line. The brief fixes cards below 700 px, so the middle layout changed instead of the breakpoint |
 | `532b38f` | Rows in client review listed only the owners | They say “Chase <client>” above the owners | Question 3: the producer would have chased the wrong person |
 | `532b38f` | Phone chase chips wrapped onto several lines | One sideways-scrolling row per group | The first Late job started about 300 px lower, below the first screen |
