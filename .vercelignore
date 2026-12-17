@@ -1,7 +1,6 @@
 # Only the app is published; tests, docs and tooling stay in the repo.
 tests/
 docs/
-scripts/
 README.md
 package.json
 .env*
