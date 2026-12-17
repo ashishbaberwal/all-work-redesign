@@ -47,8 +47,59 @@
   --done: #4d6b3a;
   --done-bg: #e3ead8;
   --focus: #1f5fbf;
+  --on-strong: #ffffff; /* text on filled late/blocked badges */
 
   color-scheme: light;
+}
+
+/* Colour: dark. Used when the device asks for it, unless the user picked light. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #191815;
+    --surface: #221f1b;
+    --surface-sunk: #2b2823;
+    --rule: #37332c;
+    --rule-strong: #4c473e;
+    --ink: #ede8db;
+    --ink-soft: #cbc5b6;
+    --muted: #9f998b;
+    --accent: #e3ad6a;
+    --late: #ff8f7f;
+    --late-bg: #3f201b;
+    --blocked: #f0b660;
+    --blocked-bg: #3b2c15;
+    --today: #e9b877;
+    --review: #9dc3e6;
+    --review-bg: #1f2d3a;
+    --done: #a9c98f;
+    --done-bg: #243021;
+    --focus: #84b4ff;
+    --on-strong: #1a0f0c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #191815;
+  --surface: #221f1b;
+  --surface-sunk: #2b2823;
+  --rule: #37332c;
+  --rule-strong: #4c473e;
+  --ink: #ede8db;
+  --ink-soft: #cbc5b6;
+  --muted: #9f998b;
+  --accent: #e3ad6a;
+  --late: #ff8f7f;
+  --late-bg: #3f201b;
+  --blocked: #f0b660;
+  --blocked-bg: #3b2c15;
+  --today: #e9b877;
+  --review: #9dc3e6;
+  --review-bg: #1f2d3a;
+  --done: #a9c98f;
+  --done-bg: #243021;
+  --focus: #84b4ff;
+  --on-strong: #1a0f0c;
+  color-scheme: dark;
 }
 
 /* ==========================================================================
@@ -184,8 +235,8 @@ h1 {
   position: relative;
   top: -2px;
 }
-.section--late .section__count { background: var(--late); color: #fff; }
-.section--blocked .section__count { background: var(--blocked); color: #fff; }
+.section--late .section__count { background: var(--late); color: var(--on-strong); }
+.section--blocked .section__count { background: var(--blocked); color: var(--on-strong); }
 .section__hint { margin: 0; color: var(--muted); font-size: var(--t-xs); }
 .section__empty { margin: 0; padding: var(--s-3) 0; color: var(--muted); }
 
@@ -490,3 +541,116 @@ h1 {
 .state__text { margin: 0 auto var(--s-4); max-width: 32rem; color: var(--ink-soft); }
 .state--empty .state__text { margin-bottom: 0; }
 [hidden] { display: none !important; }
+
+/* ==========================================================================
+   Theme toggle
+   ========================================================================== */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 2rem;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  font-size: var(--t-xs);
+  font-weight: 500;
+  cursor: pointer;
+}
+.theme-toggle:hover { border-color: var(--ink-soft); }
+/* A half-filled circle: reads as "theme" in both states */
+.theme-toggle__icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+.theme-toggle[data-target="dark"] .theme-toggle__icon { background: currentColor; }
+.theme-toggle[data-target="light"] .theme-toggle__icon { background: transparent; }
+
+/* ==========================================================================
+   Motion
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ==========================================================================
+   Phone: below 700 px rows become cards, filters fold behind a button
+   ========================================================================== */
+@media (max-width: 699.98px) {
+  .topbar__inner { flex-wrap: wrap; padding: var(--s-2) var(--s-4); gap: var(--s-2); }
+  .wordmark { flex: 1 1 auto; }
+  .states { order: 3; flex: 1 1 100%; }
+  .page { padding: var(--s-5) var(--s-4) var(--s-7); }
+  h1 { font-size: 2rem; }
+  .page-head { padding-bottom: var(--s-4); margin-bottom: var(--s-4); }
+
+  /* Filters */
+  .filters { gap: var(--s-2); }
+  .filters__search { flex: 1 1 0; min-width: 0; }
+  .filters__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    height: 2.5rem;
+    padding: 0 var(--s-3);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    font-size: var(--t-sm);
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .filters__more { display: none; flex: 1 1 100%; }
+  .filters.is-open .filters__more {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-2) var(--s-3);
+  }
+  .filters select { min-width: 0; width: 100%; }
+  .filters.is-open #filters-clear { grid-column: 1 / -1; }
+
+  /* Tiles stay side by side so all three answers fit on one screen */
+  .tiles { gap: var(--s-2); }
+  .tile { padding: var(--s-3); }
+  .tile__label { letter-spacing: 0.04em; }
+  .tile__count { font-size: 2rem; }
+  .tile[aria-pressed="true"]::after { content: none; }
+
+  .chase { padding: var(--s-3); }
+  .chase__body { grid-template-columns: minmax(0, 1fr); }
+
+  .result-bar { font-size: var(--t-xs); }
+
+  /* Rows as cards */
+  .jobs { display: grid; gap: var(--s-2); padding-top: var(--s-2); }
+  .job { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+  .job__summary {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "due    prio   chev"
+      "main   main   main"
+      "status owners owners";
+    gap: var(--s-2) var(--s-3);
+    padding: var(--s-3);
+  }
+  .due { grid-area: due; }
+  .job__priority { grid-area: prio; }
+  .job__chevron { grid-area: chev; }
+  .job__main { grid-area: main; }
+  .job__status { grid-area: status; }
+  .job__owners { grid-area: owners; text-align: right; }
+  .job__detail { padding: var(--s-3); border-top: 1px solid var(--rule); }
+  .facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .section--late .job { border-left: 3px solid var(--late); }
+  .section--blocked .job { border-left: 3px solid var(--blocked); }
+
+  .state { padding: var(--s-6) var(--s-4); }
+}
+
+@media (max-width: 379.98px) {
+  .states__label { display: none; }
+}

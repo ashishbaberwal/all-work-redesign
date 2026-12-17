@@ -14,6 +14,7 @@ import {
   ROW_LIMIT,
 } from "./logic.js";
 import { renderEmpty, renderNoMatch } from "./view-states.js";
+import { initTheme } from "./theme.js";
 import { esc } from "./dom.js";
 import { renderSection } from "./view-list.js";
 import { VIEWS, renderTiles, renderChase } from "./view-summary.js";
@@ -254,6 +255,9 @@ function bindEvents() {
     }
   });
 }
+
+// The theme toggle works even if the data fails to load.
+initTheme(document.getElementById("theme-toggle"));
 
 async function main() {
   const [work, directory] = await Promise.all([

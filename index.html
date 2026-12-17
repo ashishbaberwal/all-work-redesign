@@ -8,6 +8,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ebe7d9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#221f1b" media="(prefers-color-scheme: dark)">
+  <script>
+    // Apply a saved theme before first paint so the page never flashes the wrong one.
+    try {
+      var saved = localStorage.getItem("theme");
+      if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
+    } catch (e) {}
+  </script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -22,6 +32,10 @@
         <a href="?state=empty" data-state="empty">Empty</a>
         <a href="?state=overload" data-state="overload">250 jobs</a>
       </nav>
+      <button type="button" class="theme-toggle" id="theme-toggle">
+        <span class="theme-toggle__icon" aria-hidden="true"></span>
+        <span class="theme-toggle__text">Dark theme</span>
+      </button>
     </div>
   </header>
 

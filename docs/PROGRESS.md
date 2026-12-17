@@ -7,7 +7,7 @@ Run: `python3 -m http.server 8000`. Test: `npm test` (or `node tests/logic.test.
 - [x] M3 Summary tiles and chase strip
 - [x] M4 Filters and search
 - [x] M5 Empty, no-match and overloaded states
-- [ ] M6 Themes and phone layout
+- [x] M6 Themes and phone layout
 - [ ] M7 Accessibility and polish (360px and 1440px, both themes)
 - [ ] M8 README
 - [ ] M9 Deploy and live link
