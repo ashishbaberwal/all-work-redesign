@@ -1,9 +1,7 @@
 // Summary tiles (questions 1 and 2) and the chase strip (question 3).
 
-import { esc } from "./dom.js";
+import { esc, plural } from "./dom.js";
 import { VIEWS } from "./logic.js";
-
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function highCount(list) {
   return list.filter((i) => i.priority === "high" || i.priority === "urgent").length;
@@ -12,9 +10,9 @@ function highCount(list) {
 function tile(key, count, detail, activeView) {
   const pressed = activeView === key;
   return `
-    <button type="button" class="tile tile--${key}${count === 0 ? " is-zero" : ""}"
-      data-view="${key}" aria-pressed="${pressed}">
-      <span class="tile__label">${VIEWS[key].label}</span>
+    <button type="button" class="tile tile--${esc(key)}${count === 0 ? " is-zero" : ""}"
+      data-view="${esc(key)}" aria-pressed="${pressed}">
+      <span class="tile__label">${esc(VIEWS[key].label)}</span>
       <span class="tile__count">${count}</span>
       <span class="tile__detail">${esc(detail)}</span>
     </button>`;
@@ -72,4 +70,15 @@ export function renderChase(chase, filters, filtered = false) {
       <h3 class="chase__label" id="chase-clients">Clients</h3>
       <ul class="chips" aria-labelledby="chase-clients">${clients}</ul>
     </div>`;
+}
+
+/** "Showing 4 jobs of 50 in Needs action", with the actions to widen the view again. */
+export function renderResultBar(shown, total, view) {
+  const viewHtml = view ? ` in <strong>${esc(VIEWS[view].label)}</strong>` : "";
+  return `
+    <span>Showing <strong>${esc(plural(shown, "job", "jobs"))}</strong> of ${total}${viewHtml}</span>
+    <span class="result-bar__actions">
+      ${view ? `<button type="button" class="link-button" data-action="all-sections">Show all sections</button>` : ""}
+      <button type="button" class="link-button" data-action="clear-all">Clear filters</button>
+    </span>`;
 }

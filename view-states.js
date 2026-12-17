@@ -1,7 +1,7 @@
 // Whole-page states: no data at all, and filters that match nothing.
 
 import { esc } from "./dom.js";
-import { STATUS_LABELS, PRIORITY_LABELS, labelFor } from "./logic.js";
+import { STATUS_LABELS, PRIORITY_LABELS, NO_MATCH_TEXT, labelFor } from "./logic.js";
 
 export function renderEmpty() {
   return `
@@ -27,7 +27,7 @@ export function renderNoMatch(filters, people, viewLabel) {
   const parts = describeFilters(filters, people, viewLabel);
   return `
     <div class="state state--nomatch">
-      <h2 class="state__title">No jobs match these filters</h2>
+      <h2 class="state__title">${esc(NO_MATCH_TEXT)}</h2>
       <p class="state__text">Nothing fits ${parts.length ? parts.join(", ") : "the current filters"}. The jobs are still here; try fewer filters.</p>
       <button type="button" class="button" data-action="clear-all">Clear filters</button>
     </div>`;

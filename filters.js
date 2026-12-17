@@ -1,6 +1,15 @@
 // Filter controls: fill the selects, read and write them, and mirror them in the URL.
+// The query parsing itself is pure and lives in logic.js (parseQuery, buildQuery).
 
-import { STATUS_LABELS, PRIORITY_LABELS, EMPTY_FILTERS, VIEWS, labelFor, activeFilterCount } from "./logic.js";
+import {
+  STATUS_LABELS,
+  PRIORITY_LABELS,
+  EMPTY_FILTERS,
+  labelFor,
+  activeFilterCount,
+  parseQuery,
+  buildQuery,
+} from "./logic.js";
 
 const FIELDS = Object.keys(EMPTY_FILTERS); // client, owner, status, priority, q
 
@@ -21,7 +30,10 @@ function extras(known, values) {
   return [...new Set(values)].filter((v) => v && !known.includes(v)).sort();
 }
 
-/** Fill the selects from the directory, plus any client, owner, status or priority found only in the data. */
+/**
+ * Fill the selects from the directory, plus any client, owner, status or priority found only
+ * in the data. Returns the values each select can show, for validating URLs.
+ */
 export function populateFilters(directory, items) {
   const clientNames = directory.clients.map((c) => c.name);
   const clients = [...clientNames, ...extras(clientNames, items.map((i) => i.client))].sort();
@@ -38,13 +50,13 @@ export function populateFilters(directory, items) {
   addOptions(control("status"), statuses.map((v) => ({ value: v, label: labelFor(STATUS_LABELS, v) })));
   const priorities = [...Object.keys(PRIORITY_LABELS), ...extras(Object.keys(PRIORITY_LABELS), items.map((i) => i.priority))];
   addOptions(control("priority"), priorities.map((v) => ({ value: v, label: labelFor(PRIORITY_LABELS, v) })));
-}
 
-/** Keep only values a select can actually show, so a bad URL can't create a hidden filter. */
-function validFor(field, value) {
-  if (field === "q") return value;
-  const select = control(field);
-  return [...select.options].some((o) => o.value === value) ? value : "";
+  return {
+    client: new Set(clients),
+    owner: new Set([...people.map((p) => p.initials), ...unknownOwners]),
+    status: new Set(statuses),
+    priority: new Set(priorities),
+  };
 }
 
 export function writeControls(filters) {
@@ -55,31 +67,19 @@ export function readControls() {
   return Object.fromEntries(FIELDS.map((f) => [f, control(f).value]));
 }
 
-export function readUrl() {
-  const params = new URLSearchParams(location.search);
-  const filters = { ...EMPTY_FILTERS };
-  for (const f of FIELDS) filters[f] = validFor(f, params.get(f) ?? "");
-  const view = Object.hasOwn(VIEWS, params.get("view") ?? "") ? params.get("view") : "";
-  return { filters, view };
+export function readUrl(allowed) {
+  return parseQuery(location.search, allowed);
 }
 
 /**
  * Mirror filters in the address bar so a view can be shared. Writes only when the query
  * actually changes (browsers rate-limit replaceState), and never lets a failure break rendering.
  */
-export function writeUrl(filters, view, dataset = "normal") {
-  const params = new URLSearchParams();
-  if (dataset !== "normal") params.set("state", dataset);
-  for (const f of FIELDS) {
-    const v = String(filters[f] ?? "").trim();
-    if (v) params.set(f, v);
-  }
-  if (view) params.set("view", view);
-  const qs = params.toString();
-  const next = qs ? `?${qs}` : location.pathname;
-  if ((qs ? `?${qs}` : "") === location.search) return;
+export function writeUrl(filters, view, dataset) {
+  const query = buildQuery(filters, view, dataset);
+  if (query === location.search) return;
   try {
-    history.replaceState(null, "", next);
+    history.replaceState(null, "", query || location.pathname);
   } catch {
     /* the URL is a convenience; the page works without it */
   }

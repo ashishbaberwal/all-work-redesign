@@ -1,8 +1,10 @@
-// Pure grouping, sorting and counting functions. No DOM, no clock.
+// Pure grouping, sorting, filtering and date functions. No DOM, no clock.
 // "today" is always passed in (it comes from data/work-items.json).
+// Naming: the data calls a job an "item"; the UI and CSS call it a "job". They are the same thing.
 
 export const SECTIONS = ["late", "blocked", "today", "next7", "later", "done"];
 export const PRIORITY_RANK = { urgent: 0, high: 1, normal: 2, low: 3 };
+const UNKNOWN_PRIORITY_RANK = 9; // any priority not in PRIORITY_RANK sorts after low
 
 export const STATUS_LABELS = {
   todo: "To do",
@@ -21,16 +23,40 @@ export const VIEWS = {
   next7: { label: "Next 7 days", sections: ["next7"] },
 };
 
-export const ROW_LIMIT = 15;
+export const ROW_LIMIT = 15; // rows per section before "Show all"
+export const OVERLOAD_TIMES = 5; // ?state=overload repeats the 50 real jobs this many times
+
+/** Wording shared by the no-match state and its screen-reader announcement. */
+export const NO_MATCH_TEXT = "No jobs match these filters";
+/** Shown wherever a job has no owners. */
+export const NO_OWNER_TEXT = "Unassigned";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** [year, month (1-12), day] from "YYYY-MM-DD". Call only after isIsoDate. */
+function parseIso(iso) {
+  return iso.split("-").map(Number);
+}
+
+/** The date as a UTC Date at midnight, so day maths never meets daylight-saving shifts. */
+function utcDate(iso) {
+  const [y, m, d] = parseIso(iso);
+  return new Date(Date.UTC(y, m - 1, d));
+}
 
 /** True for a real calendar date written YYYY-MM-DD. */
 export function isIsoDate(value) {
   if (typeof value !== "string" || !ISO_DATE.test(value)) return false;
-  const [y, m, d] = value.split("-").map(Number);
-  const t = new Date(Date.UTC(y, m - 1, d));
+  const [y, m, d] = parseIso(value);
+  const t = utcDate(value);
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+}
+
+/** "YYYY-MM-DD" plus n days. */
+export function addDays(iso, n) {
+  const t = utcDate(iso);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
 }
 
 /** Label for a status or priority, falling back to the raw value in sentence case. */
@@ -75,19 +101,24 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const WEEKDAYS_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
+/** "Fri 20 Nov" */
+export function formatShortDate(iso) {
+  if (!isIsoDate(iso)) return "No due date";
+  const t = utcDate(iso);
+  return `${WEEKDAYS[t.getUTCDay()]} ${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`;
+}
+
 /** "Tue 17 Nov 2026" */
 export function formatFullDate(iso) {
   if (!isIsoDate(iso)) return "No due date";
-  const [y, m, d] = iso.split("-").map(Number);
-  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  return `${WEEKDAYS[wd]} ${d} ${MONTHS[m - 1]} ${y}`;
+  return `${formatShortDate(iso)} ${utcDate(iso).getUTCFullYear()}`;
 }
 
 /** "Friday 20 November 2026" */
 export function formatLongDate(iso) {
-  const [y, m, d] = iso.split("-").map(Number);
-  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  return `${WEEKDAYS_LONG[wd]} ${d} ${MONTHS_LONG[m - 1]} ${y}`;
+  if (!isIsoDate(iso)) return "";
+  const t = utcDate(iso);
+  return `${WEEKDAYS_LONG[t.getUTCDay()]} ${t.getUTCDate()} ${MONTHS_LONG[t.getUTCMonth()]} ${t.getUTCFullYear()}`;
 }
 
 /** Map of initials to { name, role }. */
@@ -102,15 +133,10 @@ export function ownerName(initials, peopleIndex) {
 
 const DAY_MS = 86400000;
 
-function toUtc(iso) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return Date.UTC(y, m - 1, d);
-}
-
 /** Whole days from `today` to `due`. Negative means late. NaN when `due` is missing. */
 export function daysUntil(due, today) {
   if (!isIsoDate(due)) return NaN;
-  return Math.round((toUtc(due) - toUtc(today)) / DAY_MS);
+  return Math.round((utcDate(due) - utcDate(today)) / DAY_MS);
 }
 
 /**
@@ -128,7 +154,7 @@ export function sectionOf(item, today) {
 }
 
 const NO_DATE_KEY = "9999-12-31"; // jobs with no due date sort last
-const rank = (p) => PRIORITY_RANK[p] ?? 9; // unknown priorities sort after low
+const rank = (p) => PRIORITY_RANK[p] ?? UNKNOWN_PRIORITY_RANK;
 
 /** Earliest due first (most late at the top), then higher priority, then id. */
 export function compareItems(a, b) {
@@ -219,27 +245,64 @@ export function filterItems(items, filters, peopleIndex = {}) {
 }
 
 /**
- * The overloaded state: the real jobs repeated `times` times (5 x 50 = 250).
- * The first copy keeps its id; later copies get a suffix so every id stays unique.
+ * The overloaded state: the real jobs repeated `times` times (OVERLOAD_TIMES x 50 = 250).
+ * The first copy is unchanged; later copies get an id suffix (so every id stays unique)
+ * and "(copy n)" in the title.
  */
-export function makeOverload(items, times = 5) {
+export function makeOverload(items, times = OVERLOAD_TIMES) {
   const out = [];
   for (let n = 1; n <= times; n++) {
-    for (const item of items) out.push(n === 1 ? { ...item } : { ...item, id: `${item.id}-${n}` });
+    // Copies are labelled in the title so the stress test never looks like a duplication bug.
+    for (const item of items) {
+      out.push(n === 1 ? { ...item } : { ...item, id: `${item.id}-${n}`, title: `${item.title} (copy ${n})` });
+    }
   }
   return out;
 }
 
-export const DATASETS = ["normal", "empty", "overload"];
+const DATASETS = ["normal", "empty", "overload"];
 
 /** The demo data set named by ?state=, defaulting to normal. */
 export function datasetName(stateParam) {
   return DATASETS.includes(stateParam) ? stateParam : "normal";
 }
 
-/** Which data set to show, from ?state= (normal, empty or overload). */
+/** The jobs for a demo data set (the URL calls it ?state=; the code calls it a dataset). */
 export function datasetFor(stateParam, items) {
   if (stateParam === "empty") return [];
-  if (stateParam === "overload") return makeOverload(items, 5);
+  if (stateParam === "overload") return makeOverload(items);
   return items;
+}
+
+/* ---------- URL query (pure, so it can be tested without a browser) ---------- */
+
+const QUERY_FIELDS = Object.keys(EMPTY_FILTERS);
+
+/**
+ * Read filters, view and dataset from a query string. `allowed` maps each select field
+ * to the values it can show, so a bad or stale URL can never create a hidden filter.
+ */
+export function parseQuery(search, allowed = {}) {
+  const params = new URLSearchParams(search);
+  const filters = { ...EMPTY_FILTERS };
+  for (const f of QUERY_FIELDS) {
+    const v = params.get(f) ?? "";
+    filters[f] = f === "q" || allowed[f]?.has(v) ? v : "";
+  }
+  const viewParam = params.get("view") ?? "";
+  const view = Object.hasOwn(VIEWS, viewParam) ? viewParam : "";
+  return { filters, view, dataset: datasetName(params.get("state")) };
+}
+
+/** The query string ("" or "?…") for this state, with defaults left out. */
+export function buildQuery(filters, view, dataset = "normal") {
+  const params = new URLSearchParams();
+  if (dataset !== "normal") params.set("state", dataset);
+  for (const f of QUERY_FIELDS) {
+    const v = String(filters[f] ?? "").trim();
+    if (v) params.set(f, v);
+  }
+  if (view) params.set("view", view);
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
 }
