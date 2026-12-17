@@ -75,24 +75,30 @@ export function readUrl(allowed) {
  * Mirror filters in the address bar so a view can be shared. Writes only when the query
  * actually changes (browsers rate-limit replaceState), and never lets a failure break rendering.
  */
-export function writeUrl(filters, view, dataset) {
+export function writeUrl(filters, view, dataset, { push = false } = {}) {
   const query = buildQuery(filters, view, dataset);
   if (query === location.search) return;
   try {
-    history.replaceState(null, "", query || location.pathname);
+    // Discrete actions (tiles, chips, selects, clear) add a history entry so Back undoes them;
+    // typing in search replaces the entry, so Back does not step through every keystroke.
+    history[push ? "pushState" : "replaceState"](null, "", query || location.pathname);
   } catch {
     /* the URL is a convenience; the page works without it */
   }
 }
 
-/** Show the count of active filters on the clear button and the phone toggle. */
-export function updateFilterChrome(filters) {
-  const n = activeFilterCount(filters);
+/**
+ * Show the count of active filters on the clear button and the phone toggle. A pressed tile
+ * counts too, because Clear filters resets it as well.
+ */
+export function updateFilterChrome(filters, view = "") {
+  const fields = activeFilterCount(filters);
+  const n = fields + (view ? 1 : 0);
   const clear = $("filters-clear");
   clear.disabled = n === 0;
   clear.textContent = n ? `Clear filters (${n})` : "Clear filters";
   const badge = $("filters-badge");
-  badge.hidden = n === 0;
-  badge.textContent = n ? String(n) : "";
+  badge.hidden = fields === 0;
+  badge.textContent = fields ? String(fields) : "";
   for (const f of FIELDS) control(f).classList.toggle("is-set", String(filters[f] ?? "").trim() !== "");
 }

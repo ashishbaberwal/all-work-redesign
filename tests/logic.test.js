@@ -23,6 +23,7 @@ import {
   hasActiveFilters,
   activeFilterCount,
   chaseCounts,
+  chaseFirst,
   indexPeople,
   labelFor,
   normalizeItems,
@@ -120,7 +121,7 @@ describe("dates", () => {
     assert.equal(relativeDue("2026-11-17", today), "3 days late");
     assert.equal(relativeDue("2026-11-19", today), "1 day late");
     assert.equal(relativeDue("2026-11-20", today), "Today");
-    assert.equal(relativeDue("2026-11-21", today), "in 1 day");
+    assert.equal(relativeDue("2026-11-21", today), "Tomorrow");
     assert.equal(relativeDue("2026-11-24", today), "in 4 days");
     assert.equal(relativeDue("", today), "No due date");
   });
@@ -195,6 +196,17 @@ describe("chase counts", () => {
         assert.ok(a.count > b.count || (a.count === b.count && a.name.localeCompare(b.name) <= 0));
       }
     }
+  });
+  it("names one job to start with: the most late, then highest priority", () => {
+    const first = chaseFirst(na, people);
+    assert.equal(first.item.id, na[0].id);
+    assert.equal(first.item.due, na.map((i) => i.due).sort()[0]);
+    assert.equal(chaseFirst([], people), null);
+  });
+  it("chases the client for a job in client review, else the owners", () => {
+    assert.deepEqual(chaseFirst([job({ status: "client_review", client: "Acme", owners: ["PS"] })], people).who, "Acme");
+    assert.equal(chaseFirst([job({ owners: ["PS", "RM"] })], people).who, "Pranav Shah, Riya Menon");
+    assert.equal(chaseFirst([job({ owners: [] })], people).who, "Unassigned");
   });
   it("gives no owner chips for a job with no owners", () => {
     assert.deepEqual(chaseCounts([job({ owners: [] })], people).byOwner, []);

@@ -382,6 +382,7 @@ h1 {
 .tile.is-zero.tile--needs { border-color: var(--field-border); box-shadow: none; }
 .tile[aria-pressed="true"] { background: var(--pressed-bg); border-color: var(--ink); color: var(--pressed-ink); box-shadow: none; }
 .tile[aria-pressed="true"] :is(.tile__label, .tile__detail, .tile__count) { color: var(--pressed-ink); }
+.tile--needs[aria-pressed="true"] { box-shadow: inset 4px 0 0 var(--late); }
 .tile[aria-pressed="true"]::after {
   content: "Filtering";
   position: absolute;
@@ -405,6 +406,21 @@ h1 {
 .chase__body > .chase__none { grid-column: 1 / -1; }
 .chase__label { margin: 0 0 var(--s-1); font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
 .chase__none { margin: 0; color: var(--muted); }
+.chase__first {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-2);
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  border-left: 3px solid var(--late);
+  background: var(--bg);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.chase__first-label { font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--late); }
+.chase__first-job { color: var(--ink); text-align: left; text-decoration-color: var(--rule-strong); }
+.chase__first-why { font-size: var(--t-xs); color: var(--muted); }
 
 .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); list-style: none; margin: 0; padding: 0; }
 .chip {
@@ -596,6 +612,18 @@ h1 {
   .job__priority { grid-area: prio; }
   .job__chevron { grid-area: chev; }
 
+}
+
+/* ==========================================================================
+   Short screens (landscape phone, high zoom): compact the page head
+   ========================================================================== */
+@media (max-height: 520px) {
+  .page { padding-top: var(--s-4); }
+  .page-head { padding-bottom: var(--s-3); margin-bottom: var(--s-3); }
+  .eyebrow { display: none; }
+  :root { --t-xl: 2rem; }
+  .chase__hint { display: none; }
+  .tile { padding: var(--s-3); }
 }
 
 /* ==========================================================================

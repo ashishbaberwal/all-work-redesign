@@ -9,6 +9,7 @@ import {
   groupItems,
   needsAction,
   chaseCounts,
+  chaseFirst,
   filterItems,
   hasActiveFilters,
   indexPeople,
@@ -47,6 +48,8 @@ const state = {
 };
 
 let searchTimer;
+let allowedValues = {}; // what each select can show; used to validate URLs on Back/Forward
+let pushNextUrl = false; // set by discrete actions so the next render adds a history entry
 const $ = (id) => document.getElementById(id);
 
 /* ---------- Rendering ---------- */
@@ -94,7 +97,8 @@ function render() {
   if (state.openRow && !visible.some((i) => i.id === state.openRow)) state.openRow = null;
 
   $("tiles").innerHTML = renderTiles(groups, state.view);
-  $("chase").innerHTML = renderChase(chaseCounts(needsAction(groups), state.people), state.filters, filtered);
+  const na = needsAction(groups);
+  $("chase").innerHTML = renderChase(chaseCounts(na, state.people), state.filters, filtered, chaseFirst(na, state.people), state.today);
 
   const keys = sectionKeys(groups, filtered);
   const shown = keys.reduce((n, k) => n + groups[k].length, 0);
@@ -102,7 +106,7 @@ function render() {
   const bar = $("result-bar");
   bar.hidden = !filtered && !state.view;
   bar.innerHTML = bar.hidden ? "" : renderResultBar(shown, state.items.length, state.view);
-  updateFilterChrome(state.filters);
+  updateFilterChrome(state.filters, state.view);
 
   if (filtered && shown === 0) {
     $("sections").innerHTML = renderNoMatch(state.filters, state.people, state.view ? VIEWS[state.view].label : "");
@@ -110,12 +114,14 @@ function render() {
     const ctx = { ...state, filtered };
     $("sections").innerHTML = keys.map((key) => renderSection(key, groups[key], ctx)).join("");
   }
-  writeUrl(state.filters, state.view, state.dataset);
+  writeUrl(state.filters, state.view, state.dataset, { push: pushNextUrl });
+  pushNextUrl = false;
   return { shown };
 }
 
-/** Re-render, then put focus back on the control that triggered it. */
+/** Re-render after a user action (adding a history entry), then restore focus. */
 function renderKeepingFocus(selector) {
+  pushNextUrl = true;
   const result = render();
   if (selector) document.querySelector(selector)?.focus();
   return result;
@@ -206,19 +212,35 @@ function toggleShowAll(key) {
 
 /* ---------- Events ---------- */
 
-function onFiltersChange() {
+function onFiltersChange({ fromTyping = false } = {}) {
   clearTimeout(searchTimer);
   state.filters = readControls();
+  pushNextUrl = !fromTyping;
   const { shown } = render();
   announce(shown ? `${plural(shown, "job", "jobs")} match` : NO_MATCH_TEXT);
 }
 
 function onSearchInput() {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(onFiltersChange, SEARCH_DEBOUNCE_MS);
+  searchTimer = setTimeout(() => onFiltersChange({ fromTyping: true }), SEARCH_DEBOUNCE_MS);
+}
+
+/** Open one row's detail, showing its section if it is folded, and focus it. */
+function openRow(id) {
+  state.openRow = id;
+  for (const key of ["later", "done"]) state.sectionChoice.set(key, true);
+  render();
+  const row = document.querySelector(`[data-row="${CSS.escape(id)}"]`);
+  row?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  row?.focus({ preventScroll: true });
 }
 
 function onOverviewClick(event) {
+  const start = event.target.closest("[data-open-row]");
+  if (start) {
+    openRow(start.dataset.openRow);
+    return;
+  }
   const tile = event.target.closest("[data-view]");
   if (tile) {
     setView(tile.dataset.view, `.tile[data-view="${CSS.escape(tile.dataset.view)}"]`);
@@ -283,6 +305,31 @@ function bindEvents() {
     if (e.key === "Escape" && e.target.value) { e.target.value = ""; onFiltersChange(); }
   });
   $("filters-clear").addEventListener("click", () => clearAll());
+
+  // Escape closes what is open: a row detail (focus stays on its row), else the phone Filters panel.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.target.matches("input[type=search]")) return;
+    if (state.openRow) {
+      const id = state.openRow;
+      state.openRow = null;
+      renderKeepingFocus(`[data-row="${CSS.escape(id)}"]`);
+    } else if ($("filters").classList.contains("is-open")) {
+      onFiltersToggle();
+      $("filters-toggle").focus();
+    }
+  });
+
+  // Back and Forward step through filter changes.
+  window.addEventListener("popstate", () => {
+    clearTimeout(searchTimer);
+    const fromUrl = readUrl(allowedValues);
+    state.filters = fromUrl.filters;
+    state.view = fromUrl.view;
+    state.viewFromChip = false;
+    writeControls(state.filters);
+    const { shown } = render();
+    announce(`${plural(shown, "job", "jobs")} shown`);
+  });
   $("filters-toggle").addEventListener("click", onFiltersToggle);
 
   document.querySelector(".overview").addEventListener("click", onOverviewClick);
@@ -333,8 +380,8 @@ async function main() {
   state.items = datasetFor(dataset, normalizeItems(work.items));
   state.people = indexPeople(people);
 
-  const allowed = populateFilters({ people, clients }, state.items);
-  const fromUrl = readUrl(allowed);
+  allowedValues = populateFilters({ people, clients }, state.items);
+  const fromUrl = readUrl(allowedValues);
   state.filters = fromUrl.filters;
   state.view = fromUrl.view;
   writeControls(state.filters);

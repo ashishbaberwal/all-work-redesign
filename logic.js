@@ -179,11 +179,12 @@ export function needsAction(groups) {
   return [...groups.late, ...groups.blocked].sort(compareItems);
 }
 
-/** Text such as "3 days late", "Today", "in 4 days". */
+/** Text such as "3 days late", "Today", "Tomorrow", "in 4 days". */
 export function relativeDue(due, today) {
   const d = daysUntil(due, today);
   if (Number.isNaN(d)) return "No due date";
   if (d === 0) return "Today";
+  if (d === 1) return "Tomorrow";
   const n = Math.abs(d);
   const unit = n === 1 ? "day" : "days";
   return d < 0 ? `${n} ${unit} late` : `in ${n} ${unit}`;
@@ -211,6 +212,22 @@ export function chaseCounts(needsActionItems, peopleIndex = {}) {
   }
   const sort = (m) => [...m.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   return { byOwner: sort(byOwner), byClient: sort(byClient) };
+}
+
+/**
+ * The single most urgent Needs action job and who to chase for it: the client when the job
+ * is in client review, otherwise its owners. Needs action is already sorted most late first,
+ * then by priority, so the first job is the one to start with. Null when nothing needs action.
+ */
+export function chaseFirst(needsActionItems, peopleIndex = {}) {
+  const item = needsActionItems[0];
+  if (!item) return null;
+  const viaClient = item.status === "client_review";
+  return {
+    item,
+    who: viaClient ? item.client : item.owners.map((o) => ownerName(o, peopleIndex)).join(", ") || NO_OWNER_TEXT,
+    viaClient,
+  };
 }
 
 export const EMPTY_FILTERS = Object.freeze({ client: "", owner: "", status: "", priority: "", q: "" });

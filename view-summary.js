@@ -1,7 +1,7 @@
 // Summary tiles (questions 1 and 2) and the chase strip (question 3).
 
 import { esc, plural } from "./dom.js";
-import { VIEWS } from "./logic.js";
+import { VIEWS, relativeDue, STATUS_LABELS, labelFor } from "./logic.js";
 
 function highCount(list) {
   return list.filter((i) => i.priority === "high" || i.priority === "urgent").length;
@@ -23,7 +23,7 @@ export function renderTiles(groups, activeView) {
   const blocked = groups.blocked.length;
   const needs = late + blocked;
 
-  const needsDetail = needs === 0 ? "Nothing late or blocked" : `${late} late · ${blocked} blocked`;
+  const needsDetail = needs === 0 ? "Nothing late or blocked" : `${late} late · ${blocked} blocked, not yet late`;
 
   const t = groups.today.length;
   const todayHigh = highCount(groups.today);
@@ -52,16 +52,34 @@ function chip(kind, entry, active, extra = "") {
     </button></li>`;
 }
 
-export function renderChase(chase, filters, filtered = false) {
+/** "Start with": one job and one name, so question 3 has a single answer before the lists. */
+function startWith(first, today) {
+  if (!first) return "";
+  const { item, who, viaClient } = first;
+  const why = viaClient
+    ? "waiting on client review"
+    : labelFor(STATUS_LABELS, item.status).toLowerCase();
+  return `
+    <p class="chase__first">
+      <span class="chase__first-label">Start with</span>
+      <button type="button" class="link-button chase__first-job" data-open-row="${esc(item.id)}">
+        <strong>${esc(who)}</strong>: ${esc(item.title)}
+      </button>
+      <span class="chase__first-why">${esc(relativeDue(item.due, today))}, ${esc(why)}</span>
+    </p>`;
+}
+
+export function renderChase(chase, filters, filtered = false, first = null, today = "") {
   if (!chase.byOwner.length && !chase.byClient.length) {
     const why = filtered ? "none of the filtered jobs are late or blocked" : "nothing is late or blocked";
     return `<p class="chase__none">Nobody to chase: ${why}.</p>`;
   }
   const owners = chase.byOwner.map((o) => chip("owner", o, filters.owner === o.key)).join("");
   const clients = chase.byClient
-    .map((c) => chip("client", c, filters.client === c.key, c.inReview ? `${c.inReview} in client review` : ""))
+    .map((c) => chip("client", c, filters.client === c.key, c.inReview ? `${c.inReview} late, waiting on client` : ""))
     .join("");
   return `
+    ${startWith(first, today)}
     <div class="chase__group">
       <h3 class="chase__label" id="chase-owners">Owners</h3>
       <ul class="chips" aria-labelledby="chase-owners">${owners}</ul>

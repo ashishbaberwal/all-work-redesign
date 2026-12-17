@@ -8,6 +8,7 @@ export function renderEmpty() {
     <div class="state state--empty">
       <h2 class="state__title">No work yet</h2>
       <p class="state__text">When jobs are added they will appear here, grouped by what is late, due today and coming up.</p>
+      <p class="state__text"><a class="link-button" href="./">See the sample workspace</a></p>
     </div>`;
 }
 
