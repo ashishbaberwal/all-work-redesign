@@ -143,11 +143,23 @@ function announce(message) {
   requestAnimationFrame(() => { live.textContent = message; });
 }
 
+/**
+ * On a phone the list sits below the tiles and chips, so after one is pressed, scroll the
+ * result bar into view. Focus stays on the control that was pressed.
+ */
+function revealResultsOnPhone() {
+  if (!matchMedia("(max-width: 699.98px)").matches) return;
+  const target = $("result-bar").hidden ? $("sections") : $("result-bar");
+  const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  target.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
+}
+
 function setView(view, focusSelector) {
   flushSearch();
   state.view = state.view === view ? "" : view;
   state.viewFromChip = false;
   const { shown } = renderKeepingFocus(focusSelector);
+  if (state.view) revealResultsOnPhone();
   announce(state.view ? `Showing ${VIEWS[state.view].label}: ${plural(shown, "job", "jobs")}` : `Showing all sections: ${plural(shown, "job", "jobs")}`);
 }
 
@@ -211,6 +223,7 @@ function onOverviewClick(event) {
 
   const attr = owner ? "data-chase-owner" : "data-chase-client";
   const { shown } = renderKeepingFocus(`[${attr}="${CSS.escape(value)}"]`);
+  if (on) revealResultsOnPhone();
   const name = owner ? (state.people[value]?.name ?? value) : value;
   announce(on ? `Filtered to ${name}: ${plural(shown, "job needs", "jobs need")} action` : `Removed the ${name} filter`);
 }

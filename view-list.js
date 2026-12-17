@@ -49,12 +49,14 @@ function dueCell(item, section, today) {
 }
 
 function statusPill(status) {
-  return `<span class="status status--${idPart(status)}">${esc(labelFor(STATUS_LABELS, status))}</span>`;
+  // Known statuses get their own style; anything else shares one neutral "other" style.
+  const kind = Object.hasOwn(STATUS_LABELS, status) ? status : "other";
+  return `<span class="status status--${kind}">${esc(labelFor(STATUS_LABELS, status))}</span>`;
 }
 
 function priorityFlag(priority) {
   if (priority !== "high" && priority !== "urgent") return `<span class="job__priority"></span>`;
-  return `<span class="job__priority"><span class="flag flag--${priority}">${PRIORITY_LABELS[priority]}</span></span>`;
+  return `<span class="job__priority"><span class="flag flag--${priority}">${PRIORITY_LABELS[priority]}<span class="visually-hidden"> priority</span></span></span>`;
 }
 
 function chaseLine(item, people) {
@@ -62,6 +64,20 @@ function chaseLine(item, people) {
     return `${esc(item.client)}: the job is waiting on client review`;
   }
   return item.owners.length ? item.owners.map((o) => esc(ownerName(o, people))).join(", ") : "Nobody assigned yet";
+}
+
+/**
+ * Who to chase, on the row itself. For a job in client review the ball is with the client,
+ * so the row says "Chase <client>" first and keeps the owners underneath.
+ */
+function ownersCell(item, owners) {
+  if (item.status === "client_review") {
+    return `<span class="job__owners job__owners--client">
+      <span class="job__chase">Chase ${esc(item.client)}</span>
+      <span class="job__owners-list"><span class="visually-hidden">Owners: </span>${owners}</span>
+    </span>`;
+  }
+  return `<span class="job__owners"><span class="visually-hidden">Owners: </span>${owners}</span>`;
 }
 
 function rowDetail(item, people, detailId, open) {
@@ -81,7 +97,7 @@ function rowDetail(item, people, detailId, open) {
         <div><dt>Due</dt><dd>${esc(formatFullDate(item.due))}</dd></div>
         <div><dt>Priority</dt><dd>${esc(labelFor(PRIORITY_LABELS, item.priority))}</dd></div>
         <div><dt>Status</dt><dd>${esc(labelFor(STATUS_LABELS, item.status))}</dd></div>
-        <div><dt>Owners</dt><dd>${owners}</dd></div>
+        <div class="facts__owners"><dt>Owners</dt><dd>${owners}</dd></div>
         <div class="facts__wide"><dt>Chase</dt><dd>${chaseLine(item, people)}</dd></div>
       </dl>
     </div>`;
@@ -104,8 +120,8 @@ function renderRow(item, section, ctx) {
           <span class="job__title">${esc(item.title)}</span>
           <span class="job__meta">${esc(item.client)}${brand}</span>
         </span>
-        <span class="job__status">${statusPill(item.status)}</span>
-        <span class="job__owners">${owners}</span>
+        <span class="job__status"><span class="visually-hidden">Status: </span>${statusPill(item.status)}</span>
+        ${ownersCell(item, owners)}
         ${priorityFlag(item.priority)}
         <span class="job__chevron" aria-hidden="true"></span>
       </button>

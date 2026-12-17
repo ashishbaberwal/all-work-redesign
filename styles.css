@@ -133,6 +133,9 @@ button, input, select { font: inherit; color: inherit; }
 
 .visually-hidden {
   position: absolute !important;
+  margin: -1px;
+  padding: 0;
+  border: 0;
   width: 1px; height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
@@ -196,6 +199,7 @@ h1 {
   letter-spacing: -0.01em;
 }
 .subtitle {
+  text-wrap: balance;
   margin: var(--s-1) 0 0;
   font: italic var(--t-md)/1.4 var(--serif);
   color: var(--ink-soft);
@@ -288,12 +292,16 @@ h1 {
   border-radius: 0;
 }
 .job__summary:hover { background: var(--surface); }
+.job__summary:focus-visible { outline-offset: -2px; }
 .job.is-open .job__summary { background: var(--surface); }
 
 .job__main { display: flex; flex-direction: column; min-width: 0; }
 .job__title { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
 .job__meta { color: var(--muted); font-size: var(--t-xs); }
 .job__owners { color: var(--ink-soft); font-size: var(--t-xs); }
+.job__owners--client { display: flex; flex-direction: column; }
+.job__chase { color: var(--review); font-weight: 600; }
+.job__owners-list { color: var(--muted); }
 .job__priority { text-align: right; }
 
 .job--done .job__title { color: var(--muted); text-decoration: line-through; font-weight: 400; }
@@ -324,7 +332,7 @@ h1 {
 .status--client_review { background: var(--review-bg); color: var(--review); }
 .status--client_review::before { content: "↗"; content: "↗" / ""; }
 .status--done { background: var(--done-bg); color: var(--done); }
-.status:not(.status--todo):not(.status--in_progress):not(.status--blocked):not(.status--client_review):not(.status--done) { font-style: italic; }
+.status--other { font-style: italic; }
 .status--done::before { content: "✓"; content: "✓" / ""; }
 
 .flag {
@@ -349,6 +357,7 @@ h1 {
 .facts dt { font-size: var(--t-xs); color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
 .facts dd { margin: 0; }
 .facts__wide { grid-column: 1 / -1; }
+.facts__owners { grid-column: span 2; }
 
 /* ==========================================================================
    Overview: summary tiles and chase strip
@@ -371,7 +380,7 @@ h1 {
   align-items: flex-start;
   gap: var(--s-1);
   padding: var(--s-4);
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius);
   background: var(--surface);
   text-align: left;
@@ -386,11 +395,17 @@ h1 {
 .tile--needs .tile__count { color: var(--late); }
 .tile--today .tile__count { color: var(--today); }
 .tile.is-zero .tile__count { color: var(--muted); }
-.tile.is-zero.tile--needs { border-color: var(--rule-strong); box-shadow: none; }
+.tile.is-zero.tile--needs { border-color: var(--field-border); box-shadow: none; }
 .tile[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); box-shadow: none; }
 .tile[aria-pressed="true"] .tile__label,
 .tile[aria-pressed="true"] .tile__detail,
 .tile[aria-pressed="true"] .tile__count { color: var(--bg); }
+:root[data-theme="dark"] .tile[aria-pressed="true"] { background: var(--surface-sunk); border-color: var(--ink); color: var(--ink); }
+:root[data-theme="dark"] .tile[aria-pressed="true"] :is(.tile__label, .tile__detail, .tile__count) { color: var(--ink); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tile[aria-pressed="true"] { background: var(--surface-sunk); border-color: var(--ink); color: var(--ink); }
+  :root:not([data-theme="light"]) .tile[aria-pressed="true"] :is(.tile__label, .tile__detail, .tile__count) { color: var(--ink); }
+}
 .tile[aria-pressed="true"]::after {
   content: "Filtering";
   position: absolute;
@@ -417,12 +432,13 @@ h1 {
 
 .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); list-style: none; margin: 0; padding: 0; }
 .chip {
+  position: relative; /* keeps visually hidden text inside the chip row's scroll area */
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
   min-height: 2rem;
   padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3);
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-pill);
   background: var(--bg);
   font-size: var(--t-xs);
@@ -562,7 +578,7 @@ h1 {
   gap: var(--s-2);
   height: 2rem;
   padding: 0 var(--s-3);
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-pill);
   background: var(--bg);
   font-size: var(--t-xs);
@@ -593,7 +609,7 @@ h1 {
    ========================================================================== */
 @media (min-width: 700px) and (max-width: 1023.98px) {
   .job__summary {
-    grid-template-columns: 6.5rem minmax(0, 1fr) 10rem 4.5rem 1rem;
+    grid-template-columns: 6.5rem minmax(0, 1fr) 9rem 4.5rem 1rem;
     grid-template-areas:
       "due main status prio chev"
       "due main owners prio chev";
@@ -652,10 +668,27 @@ h1 {
   .tile { padding: var(--s-3); }
   .tile__label { letter-spacing: 0.04em; }
   .tile__count { font-size: 2rem; }
+  /* Labels reserve two lines so the three numbers line up whatever wraps */
+  .tile__label { min-height: 3em; line-height: 1.5; }
   .tile[aria-pressed="true"]::after { content: none; }
+  .tile[aria-pressed="true"] .tile__label::after { content: " ✓"; content: " ✓" / ""; }
 
+  /* Chase chips scroll sideways in one row each, so the work list starts sooner */
   .chase { padding: var(--s-3); }
+  .chase__hint { display: none; }
   .chase__body { grid-template-columns: minmax(0, 1fr); }
+  .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    margin: 0 calc(-1 * var(--s-3));
+    padding: 2px var(--s-3);
+    scroll-padding-inline: var(--s-3);
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips > li { flex: none; }
+  .chase__group { min-width: 0; }
 
   .result-bar { font-size: var(--t-xs); }
 
@@ -664,11 +697,11 @@ h1 {
   .job { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); }
   .job__summary { border-radius: var(--radius); }
   .job__summary {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto 1rem;
     grid-template-areas:
-      "due    prio   chev"
-      "main   main   main"
-      "status owners owners";
+      "due    due    prio   chev"
+      "main   main   main   main"
+      "status owners owners owners";
     gap: var(--s-2) var(--s-3);
     padding: var(--s-3);
   }
@@ -678,6 +711,7 @@ h1 {
   .job__main { grid-area: main; }
   .job__status { grid-area: status; }
   .job__owners { grid-area: owners; text-align: right; }
+  .job__owners--client { align-items: flex-end; }
   .job__detail { padding: var(--s-3); border-top: 1px solid var(--rule); }
   .facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .section--late .job { border-left: 3px solid var(--late); }
