@@ -18,7 +18,7 @@ The user is a producer or account lead deciding what to do first at 10 am.
 2. **What is due today, and in the next 7 days?** It sets the order of the day.
 3. **Who do I chase?** The owner, or the client when the job is waiting on client review.
 
-Each has a fixed place, in this order from the top: the **Needs action** tile and the Late and Blocked sections (1), the **Due today** and **Next 7 days** tiles (2), and the **Who to chase** strip (3). The filters come after the answers, directly above the list they change.
+Each has a fixed place, in this order from the top: the **Needs action** tile and the Late and Blocked sections (1), the **Due today** and **Next 7 days** tiles (2), and the **Who to chase** strip (3), which opens with one **Start with** line naming the person or client behind the most urgent job. The filters come after the answers, directly above the list they change.
 
 **5-second check:** _not yet run with a real person._ Everything else on this page was tested in a browser; this one needs someone who has not seen the screen.
 
@@ -49,7 +49,7 @@ I used an AI coding agent (Kiro) as a pair programmer. I set the three questions
 ### Behaviour
 
 - **Today is 20 Nov 2026**, read from `data/work-items.json`, never the device clock.
-- **Filters:** client, owner (full name), status, priority and search (title, ID, client, brand, type, owner name) combine and update every count, the tiles and chase strip included. *Clear filters (n)* resets them in one click. Filters live in the URL, so a view can be shared. `/` focuses search and `Escape` clears it.
+- **Filters:** client, owner (full name), status, priority and search (title, ID, client, brand, type, owner name) combine and update every count, the tiles and chase strip included. *Clear filters (n)* resets them in one click. Filters live in the URL, so a view can be shared, and Back undoes the last filter change. `/` focuses search; `Escape` clears search, closes an open row or closes the phone Filters panel.
 - **States:** a *Preview data* switcher in the top bar, or `?state=empty` (“No work yet”) and `?state=overload` (the 50 jobs repeated to 250, copies labelled “(copy 2)” and so on). Each section shows 15 rows, then *Show all*. A filter with no matches gets its own message naming the filters. A failed load shows an error with *Try again*.
 - **Themes:** light and dark from one set of colour tokens; follows the device until you pick one, then remembers it.
 - **Phone:** below 700 px rows become cards, filters fold behind a *Filters* button, chase chips scroll sideways in one row, and pressing a tile or chip scrolls to the results. No sideways page scroll at 320 or 360 px.
@@ -63,7 +63,7 @@ No install and no build step.
 
 ```bash
 python3 -m http.server 8000     # or: npm start, then open http://localhost:8000
-npm test                        # node --test, 43 tests
+npm test                        # node --test, 45 tests
 ```
 
 `index.html` must be served, because browsers block `fetch` from `file://`.
