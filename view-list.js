@@ -110,7 +110,10 @@ export function renderSection(key, items, ctx) {
   const meta = SECTION_META[key];
   const headingId = `section-${key}-title`;
   const listId = `section-${key}-list`;
-  const collapsed = meta.collapsible && !ctx.openSections.has(key);
+  // Later and Done start collapsed, but open while filtering so matches are not hidden.
+  // A section the user toggled keeps their choice.
+  const chosen = ctx.sectionChoice.get(key);
+  const collapsed = meta.collapsible && (chosen !== undefined ? !chosen : !ctx.filtered);
   const count = `<span class="section__count">${items.length}</span>`;
 
   const title = meta.collapsible
