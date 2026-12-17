@@ -26,6 +26,20 @@
       <p class="subtitle" id="subtitle">Loading work…</p>
     </header>
 
+    <section class="overview" aria-label="Overview">
+      <div class="tiles" id="tiles"></div>
+      <section class="chase" aria-labelledby="chase-title">
+        <header class="chase__head">
+          <h2 id="chase-title">Who to chase</h2>
+          <p class="chase__hint">Jobs that need action, by owner and by client. Select one to filter.</p>
+        </header>
+        <div class="chase__body" id="chase"></div>
+      </section>
+    </section>
+
+    <div class="view-bar" id="view-bar" hidden></div>
+    <p class="visually-hidden" id="live" role="status" aria-live="polite"></p>
+
     <div id="sections" class="sections" tabindex="-1"></div>
   </main>
 

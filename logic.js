@@ -105,19 +105,51 @@ export function relativeDue(due, today) {
 }
 
 /**
- * Open Needs action jobs counted by owner and by client.
- * `people` maps initials to full names. Owners with no match keep their initials.
+ * Who to chase among the open Needs action jobs.
+ * byOwner: one entry per owner (initials + full name), counting the jobs they own.
+ * byClient: one entry per client, counting its jobs and how many sit in client review,
+ * because a job in client review is chased with the client, not the owner.
  */
-export function chaseCounts(needsActionItems, people = {}) {
+export function chaseCounts(needsActionItems, peopleIndex = {}) {
   const byOwner = new Map();
   const byClient = new Map();
   for (const item of needsActionItems) {
     for (const o of item.owners) {
-      const name = people[o] ?? o;
-      byOwner.set(name, (byOwner.get(name) ?? 0) + 1);
+      const entry = byOwner.get(o) ?? { key: o, name: ownerName(o, peopleIndex), count: 0 };
+      entry.count += 1;
+      byOwner.set(o, entry);
     }
-    byClient.set(item.client, (byClient.get(item.client) ?? 0) + 1);
+    const c = byClient.get(item.client) ?? { key: item.client, name: item.client, count: 0, inReview: 0 };
+    c.count += 1;
+    if (item.status === "client_review") c.inReview += 1;
+    byClient.set(item.client, c);
   }
-  const sort = (m) => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const sort = (m) => [...m.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   return { byOwner: sort(byOwner), byClient: sort(byClient) };
+}
+
+export const EMPTY_FILTERS = Object.freeze({ client: "", owner: "", status: "", priority: "", q: "" });
+
+export function hasActiveFilters(filters) {
+  return Object.keys(EMPTY_FILTERS).some((k) => String(filters[k] ?? "").trim() !== "");
+}
+
+/**
+ * Apply the combined filters. `owner` is initials; search matches title, id, client,
+ * brand, type and owner full names, case-insensitively, every word must match.
+ */
+export function filterItems(items, filters, peopleIndex = {}) {
+  const words = String(filters.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  return items.filter((item) => {
+    if (filters.client && item.client !== filters.client) return false;
+    if (filters.owner && !item.owners.includes(filters.owner)) return false;
+    if (filters.status && item.status !== filters.status) return false;
+    if (filters.priority && item.priority !== filters.priority) return false;
+    if (words.length) {
+      const hay = [item.title, item.id, item.client, item.brand, item.type,
+        ...item.owners.map((o) => ownerName(o, peopleIndex))].join(" ").toLowerCase();
+      if (!words.every((w) => hay.includes(w))) return false;
+    }
+    return true;
+  });
 }

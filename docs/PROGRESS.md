@@ -4,7 +4,7 @@ Run: `python3 -m http.server 8000`. Test: `npm test` (or `node tests/logic.test.
 
 - [x] M1 Checklist, pure grouping/sorting in `logic.js`, node test for section counts
 - [x] M2 Sectioned list replaces the table
-- [ ] M3 Summary tiles and chase strip
+- [x] M3 Summary tiles and chase strip
 - [ ] M4 Filters and search
 - [ ] M5 Empty, no-match and overloaded states
 - [ ] M6 Themes and phone layout

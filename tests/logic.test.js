@@ -36,3 +36,37 @@ assert.equal(relativeDue("2026-11-20", today), "Today");
 assert.equal(relativeDue("2026-11-24", today), "in 4 days");
 
 console.log("logic tests passed", counts);
+
+// ---- Filters and chase counts ----
+import { filterItems, chaseCounts, indexPeople, hasActiveFilters, EMPTY_FILTERS } from "../logic.js";
+const people = indexPeople(JSON.parse(readFileSync(new URL("../data/people-and-clients.json", import.meta.url))).people);
+
+assert.equal(filterItems(items, EMPTY_FILTERS, people).length, 50);
+assert.equal(hasActiveFilters(EMPTY_FILTERS), false);
+assert.equal(hasActiveFilters({ ...EMPTY_FILTERS, q: "  " }), false);
+assert.equal(hasActiveFilters({ ...EMPTY_FILTERS, client: "Halo Jewellers" }), true);
+
+const bloom = filterItems(items, { ...EMPTY_FILTERS, client: "Bloom Skincare" }, people);
+assert.ok(bloom.length > 0 && bloom.every((i) => i.client === "Bloom Skincare"));
+
+// Combined filters narrow together.
+const combo = filterItems(items, { ...EMPTY_FILTERS, client: "Bloom Skincare", status: "client_review" }, people);
+assert.ok(combo.every((i) => i.client === "Bloom Skincare" && i.status === "client_review"));
+assert.ok(combo.length < bloom.length);
+
+// Search matches owner full names and is case-insensitive.
+const pranav = filterItems(items, { ...EMPTY_FILTERS, q: "pranav" }, people);
+assert.deepEqual(pranav.map((i) => i.id), items.filter((i) => i.owners.includes("PS")).map((i) => i.id));
+assert.equal(filterItems(items, { ...EMPTY_FILTERS, q: "zzz-no-match" }, people).length, 0);
+
+// Chase counts: each owner's count equals the Needs action jobs filtered to that owner.
+const chase = chaseCounts(na, people);
+for (const o of chase.byOwner) {
+  assert.equal(o.count, na.filter((i) => i.owners.includes(o.key)).length);
+  assert.notEqual(o.name, o.key, "owners are shown by full name");
+}
+const totalByClient = chase.byClient.reduce((a, c) => a + c.count, 0);
+assert.equal(totalByClient, 13);
+assert.equal(chase.byClient.reduce((a, c) => a + c.inReview, 0), na.filter((i) => i.status === "client_review").length);
+
+console.log("filter and chase tests passed");

@@ -282,3 +282,120 @@ h1 {
 .facts dt { font-size: var(--t-xs); color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
 .facts dd { margin: 0; }
 .facts__wide { grid-column: 1 / -1; }
+
+/* ==========================================================================
+   Overview: summary tiles and chase strip
+   ========================================================================== */
+.overview {
+  display: grid;
+  gap: var(--s-3);
+  margin-bottom: var(--s-6);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-1);
+  padding: var(--s-4);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+}
+.tile:hover { border-color: var(--ink-soft); }
+.tile__label { font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.tile__count { font: 400 var(--t-xl)/1 var(--serif); }
+.tile__detail { font-size: var(--t-xs); color: var(--muted); }
+.tile--needs { border-color: var(--late); box-shadow: inset 4px 0 0 var(--late); }
+.tile--needs .tile__count { color: var(--late); }
+.tile--today .tile__count { color: var(--today); }
+.tile.is-zero .tile__count { color: var(--muted); }
+.tile.is-zero.tile--needs { border-color: var(--rule-strong); box-shadow: none; }
+.tile[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); box-shadow: none; }
+.tile[aria-pressed="true"] .tile__label,
+.tile[aria-pressed="true"] .tile__detail,
+.tile[aria-pressed="true"] .tile__count { color: var(--bg); }
+.tile[aria-pressed="true"]::after {
+  content: "Filtering";
+  position: absolute;
+  top: var(--s-3);
+  right: var(--s-3);
+  font-size: var(--t-xs);
+  font-weight: 500;
+}
+
+.chase {
+  padding: var(--s-4);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  min-width: 0;
+}
+.chase__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-3); margin-bottom: var(--s-3); }
+.chase__head h2 { margin: 0; font: 400 var(--t-lg)/1.2 var(--serif); }
+.chase__hint { margin: 0; font-size: var(--t-xs); color: var(--muted); }
+.chase__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-3) var(--s-5); }
+.chase__body > .chase__none { grid-column: 1 / -1; }
+.chase__label { margin: 0 0 var(--s-1); font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.chase__none { margin: 0; color: var(--muted); }
+
+.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); list-style: none; margin: 0; padding: 0; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 2rem;
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  font-size: var(--t-xs);
+  cursor: pointer;
+}
+.chip:hover { border-color: var(--ink-soft); }
+.chip__name { font-weight: 500; }
+.chip__count {
+  min-width: 1.5rem;
+  padding: 2px var(--s-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunk);
+  text-align: center;
+  font-weight: 600;
+}
+.chip__extra { color: var(--review); padding-right: var(--s-2); }
+.chip__extra::before { content: "↗ "; }
+.chip.is-active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.chip.is-active .chip__count { background: var(--bg); color: var(--ink); }
+.chip.is-active .chip__extra { color: var(--bg); }
+
+.view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  margin-bottom: var(--s-4);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+}
+.view-bar[hidden] { display: none; }
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
