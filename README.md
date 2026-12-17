@@ -22,7 +22,7 @@ Each one has a fixed place on the screen: the **Needs action** tile and the Late
 
 **Grouped.** The flat 50-row table became sections in order of urgency: Late, Blocked, Due today, Next 7 days, Later, Done. Each job sits in one section (first match: Done, Late, Blocked, Due today, Next 7 days, Later), so position tells you urgency before you read anything. A job that is both late and blocked sits in Late and keeps its Blocked label. Within a section, jobs sort by due date (most days late first), then priority.
 
-**Added.** Three summary tiles, *Needs action 13*, *Due today 5* and *Next 7 days 12*, answer questions 1 and 2 at a glance. Pressing a tile filters the list to its sections. A **Who to chase** strip counts the Needs action jobs by owner (full name) and by client, and each chip filters the list. Client chips also say how many of those jobs are *in client review*, because those are chased with the client, not the owner. Each row's detail has a **Chase** line saying exactly that.
+**Added.** Three summary tiles, *Needs action 13*, *Due today 5* and *Next 7 days 12*, answer questions 1 and 2 at a glance. Pressing a tile filters the list to its sections. A **Who to chase** strip counts the Needs action jobs by owner (full name) and by client, and each chip filters the list. Client chips also say how many of those jobs are *in client review*, because those are chased with the client, not the owner. Those rows say **Chase Sunrise Foods** above the owners, so the answer is on the row itself.
 
 **Moved.** The due date moved to the left and became words: “3 days late”, “Today”, “in 4 days”. The reader does no date arithmetic. Client and brand merged onto one line under the title.
 
@@ -42,7 +42,8 @@ Each one has a fixed place on the screen: the **Needs action** tile and the Late
 - **Filters:** client, owner (full name), status, priority and search (title, ID, client, brand, type, owner name). They combine and update every count, the tiles and the chase strip included. *Clear filters (n)* resets them in one click. Filter state lives in the URL, so a view can be shared. `/` focuses search and `Escape` clears it.
 - **States:** a *Demo data* switcher in the top bar, or `?state=empty` (“No work yet”) and `?state=overload` (the 50 real jobs repeated to 250, with unique IDs). Each section shows 15 rows, then *Show all*. A filter with no matches gets its own message naming the filters, so it is never mistaken for an empty workspace.
 - **Themes:** light and dark from one set of colour tokens. The page follows the device until you pick one, then remembers it.
-- **Phone:** below 700 px rows become cards and filters fold behind a *Filters* button. There is no sideways scroll at 360 px.
+- **Phone:** below 700 px rows become cards, filters fold behind a *Filters* button, and chase chips scroll sideways in one row so the list starts sooner. Pressing a tile or chip scrolls to the results. There is no sideways page scroll at 320 or 360 px.
+- **Bad data:** jobs with a missing or impossible date, no owners, a duplicate ID or an unknown status are still shown and filterable, never dropped. A failed load shows an error with *Try again*.
 - **Accessibility:** lateness, blocked, client review and priority are always words, with shape and colour only as reinforcement. Everything works by keyboard with visible focus. Sections are headed regions, rows are disclosure buttons, and filter results are announced to screen readers.
 - **Consistency:** one 4 px spacing scale, five type sizes, and semantic colour tokens in `styles.css`.
 
@@ -54,8 +55,14 @@ I used an AI coding agent (Kiro) as a pair programmer, working milestone by mile
 
 - **I decided** the three questions, the section rules, what to cut, group and hide, and the chase-the-client rule for jobs in client review. The agent drafted code against those decisions, and I reviewed each milestone in the browser.
 - **Tests first:** the grouping, sorting, filtering, chase and overload logic is in `logic.js` as pure functions. A Node test asserts the PRD's counts (10 / 3 / 5 / 12 / 11 / 9, Needs action 13) before any UI was built.
-- **Independent review:** a separate agent session audited accessibility in a real browser: keyboard paths, measured contrast in both themes, ARIA, and widths from 320 to 1440 px. It found a clipped focus ring on phone cards, field borders under 3:1, and titles crushed between 700 and 860 px. All of these were fixed in M7. A second session, a design critique, failed on a network error, so I did that pass myself from screenshots.
-- **Verification:** each milestone was checked in a headless browser for console errors and for horizontal scroll at 360 px, in all three states.
+- **Independent review:** separate agent sessions reviewed the work in a clean context, and I fixed what they found:
+  - **PRD check:** every requirement passed.
+  - **Accessibility audit:** found a clipped focus ring on phone cards, control borders under 3:1 contrast, and titles crushed between 700 and 860 px.
+  - **Code review:** found typed search lost on a fast click, a theme toggle stuck when storage is blocked, and malformed data blanking the page.
+  - **Production audit:** asked for security headers, parallel module and data loading, and a fix for iOS zooming on fields.
+  - **Design review:** pointed out that client-review rows did not say who to chase, and that the phone layout pushed the list below the fold.
+- **Measured:** Lighthouse on production with 250 jobs gave mobile Performance 98, Accessibility 100, Best Practices 100 and SEO 100 (LCP 1.8 s, CLS 0). Desktop gave 100 / 100 / 100, and SEO 100 once `robots.txt` was added.
+- **Verification:** I checked every milestone in a headless browser for console errors and sideways scroll in all states and both themes, and redeployed after the final checks. I did not run the 5-second test on a real person.
 
 ## Screenshots
 
@@ -84,10 +91,11 @@ node tests/logic.test.js        # or: npm test
 | --- | --- |
 | `logic.js` | Pure functions: sections, sorting, relative dates, filters, chase counts, overload data |
 | `app.js` | State, rendering and events |
-| `view-list.js`, `view-summary.js`, `view-states.js` | HTML for sections and rows, tiles and chase strip, empty and no-match states |
+| `view-list.js`, `view-summary.js`, `view-states.js` | HTML for sections and rows, tiles and chase strip, empty, no-match and error states |
 | `filters.js` | Filter controls and URL sync |
-| `theme.js` | Theme toggle |
-| `tests/logic.test.js` | Node tests for counts, sorting, filters and states |
+| `theme.js`, `theme-init.js` | Theme toggle; saved theme applied before first paint |
+| `vercel.json`, `.vercelignore` | Security headers (CSP, nosniff, referrer and permissions policy); tests and docs kept off the public site |
+| `tests/logic.test.js` | Node tests: PRD counts, sorting and tiebreaks, date maths across months and years, filters, chase counts, overload, malformed data, escaping |
 | `docs/PROGRESS.md` | Milestone checklist |
 
 All names, clients and brands are made up.
