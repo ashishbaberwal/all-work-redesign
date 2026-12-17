@@ -2,6 +2,7 @@
 
 import { esc, idPart } from "./dom.js";
 import {
+  ROW_LIMIT,
   STATUS_LABELS,
   PRIORITY_LABELS,
   relativeDue,
@@ -11,12 +12,12 @@ import {
 } from "./logic.js";
 
 export const SECTION_META = {
-  late: { title: "Late", collapsible: false },
-  blocked: { title: "Blocked", collapsible: false },
-  today: { title: "Due today", collapsible: false },
-  next7: { title: "Next 7 days", collapsible: false },
-  later: { title: "Later", collapsible: true },
-  done: { title: "Done", collapsible: true },
+  late: { title: "Late", noun: "late jobs", collapsible: false, empty: "Nothing is late." },
+  blocked: { title: "Blocked", noun: "blocked jobs", collapsible: false, empty: "Nothing is blocked." },
+  today: { title: "Due today", noun: "jobs due today", collapsible: false, empty: "Nothing is due today." },
+  next7: { title: "Next 7 days", noun: "jobs due in the next 7 days", collapsible: false, empty: "Nothing is due in the next 7 days." },
+  later: { title: "Later", noun: "later jobs", collapsible: true, empty: "Nothing is due later." },
+  done: { title: "Done", noun: "done jobs", collapsible: true, empty: "Nothing is done yet." },
 };
 
 /** Short line under each section title, built from the data's own "today". */
@@ -125,10 +126,22 @@ export function renderSection(key, items, ctx) {
     : `<span class="section__name">${meta.title}</span>${count}`;
 
   let body = "";
-  if (!collapsed) {
-    body = items.length
-      ? `<ul class="jobs" id="${listId}">${items.map((i) => renderRow(i, key, ctx)).join("")}</ul>`
-      : `<p class="section__empty" id="${listId}">Nothing here.</p>`;
+  if (!collapsed && items.length) {
+    // Long sections show the first ROW_LIMIT rows, then a "Show all" button.
+    const expanded = ctx.expanded.has(key);
+    const limited = items.length > ROW_LIMIT && !expanded;
+    const rows = limited ? items.slice(0, ROW_LIMIT) : items;
+    const more = items.length > ROW_LIMIT
+      ? `<div class="section__more">
+           <button type="button" class="button" data-show-all="${key}" aria-controls="${listId}" aria-expanded="${expanded}">
+             ${expanded ? `Show fewer` : `Show all ${items.length} ${meta.noun}`}
+           </button>
+           <span class="section__more-note">${expanded ? `Showing all ${items.length}` : `Showing ${ROW_LIMIT} of ${items.length}`}</span>
+         </div>`
+      : "";
+    body = `<ul class="jobs" id="${listId}">${rows.map((i) => renderRow(i, key, ctx)).join("")}</ul>${more}`;
+  } else if (!collapsed) {
+    body = `<p class="section__empty" id="${listId}">${meta.empty}</p>`;
   } else {
     body = `<div id="${listId}" hidden></div>`;
   }

@@ -10,7 +10,10 @@ import {
   hasActiveFilters,
   indexPeople,
   formatLongDate,
+  datasetFor,
+  ROW_LIMIT,
 } from "./logic.js";
+import { renderEmpty, renderNoMatch } from "./view-states.js";
 import { esc } from "./dom.js";
 import { renderSection } from "./view-list.js";
 import { VIEWS, renderTiles, renderChase } from "./view-summary.js";
@@ -23,13 +26,17 @@ import {
   updateFilterChrome,
 } from "./filters.js";
 
+const DATASETS = new Set(["normal", "empty", "overload"]);
+
 const state = {
+  dataset: "normal", // from ?state=: normal, empty or overload
   today: "",
   items: [],
   people: {},
   filters: { ...EMPTY_FILTERS },
   view: "", // "", "needs", "today" or "next7"
   openRow: null,
+  expanded: new Set(), // sections showing all rows instead of the first ROW_LIMIT
   sectionChoice: new Map(), // section key -> true (open) or false (closed), set by the user
 };
 
@@ -54,7 +61,27 @@ function renderResultBar(shown, filtered) {
     </span>`;
 }
 
+function renderStateLinks() {
+  for (const a of document.querySelectorAll(".states a")) {
+    if (a.dataset.state === state.dataset) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+}
+
+function renderEmptyPage() {
+  $("subtitle").textContent = `${formatLongDate(state.today)} · No jobs`;
+  $("filters").hidden = true;
+  document.querySelector(".overview").hidden = true;
+  $("result-bar").hidden = true;
+  $("sections").innerHTML = renderEmpty();
+  return { shown: 0 };
+}
+
 function render() {
+  if (state.items.length === 0) return renderEmptyPage();
+  $("filters").hidden = false;
+  document.querySelector(".overview").hidden = false;
+
   const filtered = hasActiveFilters(state.filters);
   const visible = filterItems(state.items, state.filters, state.people);
   const groups = groupItems(visible, state.today);
@@ -64,7 +91,7 @@ function render() {
     `${formatLongDate(state.today)} · ${state.items.length} jobs across ${clients.size} clients`;
 
   $("tiles").innerHTML = renderTiles(groups, state.view);
-  $("chase").innerHTML = renderChase(chaseCounts(needsAction(groups), state.people), state.filters);
+  $("chase").innerHTML = renderChase(chaseCounts(needsAction(groups), state.people), state.filters, filtered);
 
   // A chosen tile shows only its sections. With filters on, empty sections are hidden.
   let keys = state.view ? VIEWS[state.view].sections : SECTIONS;
@@ -75,7 +102,19 @@ function render() {
   updateFilterChrome(state.filters);
   writeUrl(state.filters, state.view);
 
-  const ctx = { today: state.today, people: state.people, openRow: state.openRow, sectionChoice: state.sectionChoice, filtered };
+  if (filtered && shown === 0) {
+    $("sections").innerHTML = renderNoMatch(state.filters, state.people, state.view ? VIEWS[state.view].label : "");
+    return { shown };
+  }
+
+  const ctx = {
+    today: state.today,
+    people: state.people,
+    openRow: state.openRow,
+    sectionChoice: state.sectionChoice,
+    expanded: state.expanded,
+    filtered,
+  };
   $("sections").innerHTML = keys.map((key) => renderSection(key, groups[key], ctx)).join("");
 
   return { shown };
@@ -152,6 +191,24 @@ function onResultBarClick(event) {
 }
 
 function onSectionsClick(event) {
+  if (event.target.closest('[data-action="clear-all"]')) {
+    clearAll();
+    return;
+  }
+  const showAll = event.target.closest("[data-show-all]");
+  if (showAll) {
+    const key = showAll.dataset.showAll;
+    const expanding = !state.expanded.has(key);
+    expanding ? state.expanded.add(key) : state.expanded.delete(key);
+    render();
+    // After "Show all", move focus to the first newly shown row; after "Show fewer", stay on the button.
+    const target = expanding
+      ? document.querySelectorAll(`#section-${key}-list > .job`)[ROW_LIMIT]?.querySelector("[data-row]")
+      : document.querySelector(`[data-show-all="${key}"]`);
+    target?.focus();
+    announce(expanding ? "Showing all rows" : `Showing the first ${ROW_LIMIT} rows`);
+    return;
+  }
   const row = event.target.closest("[data-row]");
   if (row) {
     const id = row.dataset.row;
@@ -203,8 +260,10 @@ async function main() {
     fetch("data/work-items.json").then((r) => r.json()),
     fetch("data/people-and-clients.json").then((r) => r.json()),
   ]);
+  const param = new URLSearchParams(location.search).get("state") ?? "normal";
+  state.dataset = DATASETS.has(param) ? param : "normal";
   state.today = work.today;
-  state.items = work.items;
+  state.items = datasetFor(state.dataset, work.items);
   state.people = indexPeople(directory.people);
 
   populateFilters(directory, state.items);
@@ -213,6 +272,7 @@ async function main() {
   state.view = fromUrl.view;
   writeControls(state.filters);
 
+  renderStateLinks();
   bindEvents();
   render();
 }

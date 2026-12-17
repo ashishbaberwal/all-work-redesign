@@ -38,7 +38,7 @@ export function renderTiles(groups, activeView) {
 
   const n = groups.next7.length;
   const nextHigh = highCount(groups.next7);
-  const nextDetail = n === 0 ? "Nothing due this week" : nextHigh ? `${nextHigh} high or urgent` : "None high or urgent";
+  const nextDetail = n === 0 ? "Nothing due in the next 7 days" : nextHigh ? `${nextHigh} high or urgent` : "None high or urgent";
 
   return [
     tile("needs", needs, needsDetail, activeView),
@@ -59,9 +59,10 @@ function chip(kind, entry, active, extra = "") {
     </button></li>`;
 }
 
-export function renderChase(chase, filters) {
+export function renderChase(chase, filters, filtered = false) {
   if (!chase.byOwner.length && !chase.byClient.length) {
-    return `<p class="chase__none">Nobody to chase: nothing is late or blocked.</p>`;
+    const why = filtered ? "none of the filtered jobs are late or blocked" : "nothing is late or blocked";
+    return `<p class="chase__none">Nobody to chase: ${why}.</p>`;
   }
   const owners = chase.byOwner.map((o) => chip("owner", o, filters.owner === o.key)).join("");
   const clients = chase.byClient

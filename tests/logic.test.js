@@ -70,3 +70,17 @@ assert.equal(totalByClient, 13);
 assert.equal(chase.byClient.reduce((a, c) => a + c.inReview, 0), na.filter((i) => i.status === "client_review").length);
 
 console.log("filter and chase tests passed");
+
+// ---- States ----
+import { makeOverload, datasetFor } from "../logic.js";
+const big = makeOverload(items, 5);
+assert.equal(big.length, 250);
+assert.equal(new Set(big.map((i) => i.id)).size, 250, "overload ids are unique");
+const bg = groupItems(big, today);
+assert.deepEqual(Object.fromEntries(Object.entries(bg).map(([k, v]) => [k, v.length])),
+  { late: 50, blocked: 15, today: 25, next7: 60, later: 55, done: 45 });
+assert.equal(datasetFor("empty", items).length, 0);
+assert.equal(datasetFor("overload", items).length, 250);
+assert.equal(datasetFor("anything-else", items), items);
+assert.equal(items[0].id, "WRD-101", "makeOverload does not mutate the source");
+console.log("state tests passed");

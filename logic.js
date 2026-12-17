@@ -153,3 +153,24 @@ export function filterItems(items, filters, peopleIndex = {}) {
     return true;
   });
 }
+
+export const ROW_LIMIT = 15;
+
+/**
+ * The overloaded state: the real jobs repeated `times` times (5 x 50 = 250).
+ * The first copy keeps its id; later copies get a suffix so every id stays unique.
+ */
+export function makeOverload(items, times = 5) {
+  const out = [];
+  for (let n = 1; n <= times; n++) {
+    for (const item of items) out.push(n === 1 ? { ...item } : { ...item, id: `${item.id}-${n}` });
+  }
+  return out;
+}
+
+/** Which data set to show, from ?state= (normal, empty or overload). */
+export function datasetFor(stateParam, items) {
+  if (stateParam === "empty") return [];
+  if (stateParam === "overload") return makeOverload(items, 5);
+  return items;
+}
