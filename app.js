@@ -20,7 +20,7 @@ import {
   ownerName,
   datasetFor,
 } from "./logic.js";
-import { plural, PHONE_QUERY } from "./dom.js";
+import { esc, plural, PHONE_QUERY } from "./dom.js";
 import { renderSection } from "./view-list.js";
 import { renderTiles, renderChase, renderResultBar } from "./view-summary.js";
 import { renderEmpty, renderNoMatch, renderLoadError } from "./view-states.js";
@@ -93,8 +93,9 @@ function render() {
   const visible = filterItems(state.items, state.filters, state.people);
   const groups = groupItems(visible, state.today);
   const clientCount = new Set(state.items.map((i) => i.client)).size;
-  $("subtitle").textContent =
-    `${formatLongDate(state.today)} · ${plural(state.items.length, "job", "jobs")} across ${plural(clientCount, "client", "clients")}`;
+  // Two unbreakable parts, so a narrow screen never starts the second line with "·".
+  $("subtitle").innerHTML =
+    `<span class="nowrap">${esc(formatLongDate(state.today))} ·</span> <span class="nowrap">${esc(plural(state.items.length, "job", "jobs"))} across ${esc(plural(clientCount, "client", "clients"))}</span>`;
 
   // A detail that was open on a row the filters now hide should not pop open again later.
   if (state.openRow && !visible.some((i) => i.id === state.openRow)) state.openRow = null;
