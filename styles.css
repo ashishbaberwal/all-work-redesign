@@ -372,7 +372,11 @@ h1 {
   position: relative;
 }
 .tile:hover { border-color: var(--ink-soft); }
-.tile__label { font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+/* Small uppercase labels: tiles, chase groups, Start with, filter fields */
+.tile__label,
+.chase__label,
+.chase__first-label,
+.filters__label { font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
 .tile__count { font: 400 var(--t-xl)/1 var(--serif); }
 .tile__detail { font-size: var(--t-xs); color: var(--muted); }
 .tile--needs { border-color: var(--late); box-shadow: inset 4px 0 0 var(--late); }
@@ -404,7 +408,7 @@ h1 {
 .chase__hint { margin: 0; font-size: var(--t-xs); color: var(--muted); }
 .chase__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-3) var(--s-5); }
 .chase__body > .chase__none { grid-column: 1 / -1; }
-.chase__label { margin: 0 0 var(--s-1); font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.chase__label { margin: 0 0 var(--s-1); }
 .chase__none { margin: 0; color: var(--muted); }
 .chase__first {
   grid-column: 1 / -1;
@@ -418,7 +422,7 @@ h1 {
   background: var(--bg);
   border-radius: 0 var(--radius) var(--radius) 0;
 }
-.chase__first-label { font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--late); }
+.chase__first-label { color: var(--late); }
 .chase__first-job { color: var(--ink); text-align: left; text-decoration-color: var(--rule-strong); }
 .chase__first-why { font-size: var(--t-xs); color: var(--muted); }
 
@@ -490,7 +494,6 @@ h1 {
 .filters__search { flex: 1 1 16rem; display: flex; flex-direction: column; gap: var(--s-1); }
 .filters__more { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); }
 .filters__field { display: flex; flex-direction: column; gap: var(--s-1); }
-.filters__label { font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
 .filters__toggle { display: none; }
 
 .filters input,
@@ -655,9 +658,9 @@ h1 {
   /* Tiles stay side by side so all three answers fit on one screen */
   .tiles { gap: var(--s-2); }
   .tile { padding: var(--s-3); }
-  .tile__label { letter-spacing: 0.04em; }
+
   /* Labels reserve two lines so the three numbers line up whatever wraps */
-  .tile__label { min-height: 3em; line-height: 1.5; }
+  .tile__label { letter-spacing: 0.04em; min-height: 3em; line-height: 1.5; }
   .tile[aria-pressed="true"]::after { content: none; }
   .tile[aria-pressed="true"] .tile__label::after { content: " ✓"; content: " ✓" / ""; }
 
