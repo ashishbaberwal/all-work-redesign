@@ -31,8 +31,8 @@ What changed in the design after it was first built, and why. Each line names th
 | `532b38f` | Bright cream fill on a pressed tile in dark theme | Raised surface with an outline | The fill was the brightest thing on the page and read as an alert |
 | `6417085` | Filter bar above the tiles | Tiles and chase strip first, filters above the list | The three answers should come before the controls that change them |
 | `6417085` | Overload copies identical | Copies titled “(copy n)” | Identical rows looked like a duplication bug |
-| usability fixes | Who to chase was two lists ranked by count | A “Start with” line names one person or client and the job, most late first, then priority; it opens that row | In a first-use test the reader could not name one person to chase first |
-| usability fixes | Client chip said “2 in client review” | “2 late, waiting on client”, and the strip says it covers late or blocked jobs only | Readers took it as every job waiting on that client, which undercounted |
-| usability fixes | Tile said “10 late · 3 blocked” | “10 late · 3 blocked, not yet late” | The Status = Blocked filter returns 4 (one blocked job is late), so the tile looked wrong |
-| usability fixes | Filter changes replaced the URL | Tiles, chips, selects and Clear add history entries; typing does not | Back left the app instead of undoing the last filter |
-| usability fixes | Due tomorrow read “in 1 day” | “Tomorrow” | Plainer |
+| `cb36fe4` | Who to chase was two lists ranked by count | A “Start with” line names one person or client and the job, most late first, then priority; it opens that row | In a first-use test the reader could not name one person to chase first |
+| `cb36fe4` | Client chip said “2 in client review” | “2 late, waiting on client”, and the strip says it covers late or blocked jobs only | Readers took it as every job waiting on that client, which undercounted |
+| `cb36fe4` | Tile said “10 late · 3 blocked” | “10 late · 3 blocked, not yet late” | The Status = Blocked filter returns 4 (one blocked job is late), so the tile looked wrong |
+| `cb36fe4` | Filter changes replaced the URL | Tiles, chips, selects and Clear add history entries; typing does not | Back left the app instead of undoing the last filter |
+| `cb36fe4` | Due tomorrow read “in 1 day” | “Tomorrow” | Plainer |
