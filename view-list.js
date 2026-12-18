@@ -86,7 +86,7 @@ function rowDetail(item, people, detailId, open) {
   const ownersHtml = item.owners.length
     ? item.owners
       .map((o) => {
-        const p = people[o];
+        const p = Object.hasOwn(people, o) ? people[o] : null;
         return p ? `${esc(p.name)} <span class="muted">(${esc(p.role)})</span>` : esc(o);
       })
       .join("<br>")

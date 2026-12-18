@@ -1,7 +1,7 @@
 // Whole-page states: no data at all, and filters that match nothing.
 
 import { esc } from "./dom.js";
-import { STATUS_LABELS, PRIORITY_LABELS, NO_MATCH_TEXT, labelFor } from "./logic.js";
+import { STATUS_LABELS, PRIORITY_LABELS, NO_MATCH_TEXT, labelFor, ownerName } from "./logic.js";
 
 export function renderEmpty() {
   return `
@@ -17,7 +17,7 @@ function describeFilters(filters, people, viewLabel) {
   const parts = [];
   if (filters.q.trim()) parts.push(`search “${esc(filters.q.trim())}”`);
   if (filters.client) parts.push(`client ${esc(filters.client)}`);
-  if (filters.owner) parts.push(`owner ${esc(people[filters.owner]?.name ?? filters.owner)}`);
+  if (filters.owner) parts.push(`owner ${esc(ownerName(filters.owner, people))}`);
   if (filters.status) parts.push(`status ${esc(labelFor(STATUS_LABELS, filters.status))}`);
   if (filters.priority) parts.push(`priority ${esc(labelFor(PRIORITY_LABELS, filters.priority))}`);
   if (viewLabel) parts.push(`only ${esc(viewLabel)}`);

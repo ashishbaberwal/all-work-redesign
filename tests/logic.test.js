@@ -27,6 +27,8 @@ import {
   indexPeople,
   labelFor,
   normalizeItems,
+  normalizeDirectory,
+  ownerName,
   makeOverload,
   datasetFor,
   datasetName,
@@ -233,10 +235,44 @@ describe("normalising data", () => {
     assert.equal(messy[2].title, "42");
   });
   it("leaves the real data unchanged", () => assert.deepEqual(normalizeItems(items), items));
+  it("treats objects and arrays in text fields as missing", () => {
+    const [o] = normalizeItems([{ id: "O", title: { a: 1 }, client: ["x"], owners: [{ a: 1 }, "PS", 7], due: "2026-11-20" }]);
+    assert.equal(o.title, "Untitled job");
+    assert.equal(o.client, "No client");
+    assert.deepEqual(o.owners, ["PS", "7"]);
+  });
+  it("does not read built-in object keys as labels, ranks or people", () => {
+    assert.equal(labelFor(STATUS_LABELS, "constructor"), "Constructor");
+    assert.equal(labelFor(STATUS_LABELS, "toString"), "ToString");
+    assert.equal(ownerName("constructor", people), "constructor");
+    const sorted = [job({ id: "B", priority: "toString" }), job({ id: "A", priority: "low" })].sort(compareItems);
+    assert.deepEqual(sorted.map((i) => i.id), ["A", "B"]);
+  });
   it("labels unknown values readably", () => {
     assert.equal(labelFor(STATUS_LABELS, "on_hold"), "On hold");
     assert.equal(labelFor(STATUS_LABELS, "client_review"), "Client review");
     assert.equal(labelFor(STATUS_LABELS, ""), "Unknown");
+  });
+});
+
+describe("normalising the people and clients file", () => {
+  const dir = normalizeDirectory({
+    people: [{ initials: "AB" }, { initials: "CD", name: 42, role: { x: 1 } }, null, { name: "No initials" }, "junk"],
+    clients: [{ name: "Acme", brands: ["A", 3, null] }, null, { brands: [] }, { name: "" }],
+  });
+  it("keeps people with initials, falling back to them for a missing name", () => {
+    assert.deepEqual(dir.people, [{ initials: "AB", name: "AB", role: "" }, { initials: "CD", name: "42", role: "" }]);
+  });
+  it("keeps clients with a name", () => {
+    assert.deepEqual(dir.clients, [{ name: "Acme", brands: ["A", "3"] }]);
+  });
+  it("survives a missing or wrong-shaped file", () => {
+    assert.deepEqual(normalizeDirectory(null), { people: [], clients: [] });
+    assert.deepEqual(normalizeDirectory({ people: "x", clients: 1 }), { people: [], clients: [] });
+  });
+  it("leaves the real file unchanged", () => {
+    const real = readJson("../data/people-and-clients.json");
+    assert.deepEqual(normalizeDirectory(real), real);
   });
 });
 

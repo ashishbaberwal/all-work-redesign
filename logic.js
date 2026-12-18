@@ -61,7 +61,8 @@ export function addDays(iso, n) {
 
 /** Label for a status or priority, falling back to the raw value in sentence case. */
 export function labelFor(labels, value) {
-  if (labels[value]) return labels[value];
+  // Own keys only, so a value such as "constructor" or "toString" is treated as unknown text.
+  if (Object.hasOwn(labels, value)) return labels[value];
   const text = String(value ?? "").replace(/_/g, " ").trim();
   return text ? text[0].toUpperCase() + text.slice(1) : "Unknown";
 }
@@ -72,7 +73,8 @@ export function labelFor(labels, value) {
  */
 export function normalizeItems(raw) {
   const seen = new Map();
-  const str = (v) => (v == null ? "" : String(v));
+  // Only text and numbers become text; objects, arrays and other values count as missing.
+  const str = (v) => (typeof v === "string" ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : "");
   const out = [];
   (Array.isArray(raw) ? raw : []).forEach((item, index) => {
     if (!item || typeof item !== "object") return;
@@ -126,9 +128,24 @@ export function indexPeople(people = []) {
   return Object.fromEntries(people.map((p) => [p.initials, { name: p.name, role: p.role }]));
 }
 
-/** Full name for initials, falling back to the initials themselves. */
+/** Full name for initials, falling back to the initials themselves. Own keys only. */
 export function ownerName(initials, peopleIndex) {
-  return peopleIndex[initials]?.name ?? initials;
+  return Object.hasOwn(peopleIndex, initials) ? peopleIndex[initials].name : initials;
+}
+
+/**
+ * Clean the people-and-clients file so one bad entry cannot break the page: people need
+ * initials (a missing name falls back to them), clients need a name. Anything else is skipped.
+ */
+export function normalizeDirectory(raw) {
+  const text = (v) => (typeof v === "string" ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : "");
+  const people = (Array.isArray(raw?.people) ? raw.people : [])
+    .filter((p) => p && typeof p === "object" && text(p.initials))
+    .map((p) => ({ initials: text(p.initials), name: text(p.name) || text(p.initials), role: text(p.role) }));
+  const clients = (Array.isArray(raw?.clients) ? raw.clients : [])
+    .filter((c) => c && typeof c === "object" && text(c.name))
+    .map((c) => ({ name: text(c.name), brands: Array.isArray(c.brands) ? c.brands.map(text).filter(Boolean) : [] }));
+  return { people, clients };
 }
 
 const DAY_MS = 86400000;
@@ -154,7 +171,7 @@ export function sectionOf(item, today) {
 }
 
 const NO_DATE_KEY = "9999-12-31"; // jobs with no due date sort last
-const rank = (p) => PRIORITY_RANK[p] ?? UNKNOWN_PRIORITY_RANK;
+const rank = (p) => (Object.hasOwn(PRIORITY_RANK, p) ? PRIORITY_RANK[p] : UNKNOWN_PRIORITY_RANK);
 
 /** Earliest due first (most late at the top), then higher priority, then id. */
 export function compareItems(a, b) {

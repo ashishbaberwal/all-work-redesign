@@ -14,8 +14,10 @@ import {
   hasActiveFilters,
   indexPeople,
   normalizeItems,
+  normalizeDirectory,
   isIsoDate,
   formatLongDate,
+  ownerName,
   datasetFor,
 } from "./logic.js";
 import { plural, PHONE_QUERY } from "./dom.js";
@@ -195,7 +197,7 @@ function toggleChase(field, value, focusSelector) {
 
   const { shown } = renderKeepingFocus(focusSelector);
   if (on) revealResultsOnPhone();
-  const name = field === "owner" ? (state.people[value]?.name ?? value) : value;
+  const name = field === "owner" ? ownerName(value, state.people) : value;
   announce(on ? `Filtered to ${name}: ${plural(shown, "job needs", "jobs need")} action` : `Removed the ${name} filter`);
 }
 
@@ -378,8 +380,7 @@ async function main() {
   ]);
   if (!isIsoDate(work?.today)) throw new Error("work-items.json has no valid 'today' date");
 
-  const people = Array.isArray(directory?.people) ? directory.people : [];
-  const clients = Array.isArray(directory?.clients) ? directory.clients : [];
+  const { people, clients } = normalizeDirectory(directory);
   const { dataset } = readUrl({});
   state.dataset = dataset;
   state.today = work.today;
