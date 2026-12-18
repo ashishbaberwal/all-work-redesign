@@ -24,7 +24,7 @@ export const VIEWS = {
 };
 
 export const ROW_LIMIT = 15; // rows per section before "Show all"
-export const OVERLOAD_TIMES = 5; // ?state=overload repeats the 50 real jobs this many times
+const OVERLOAD_TIMES = 5; // ?state=overload repeats the 50 real jobs this many times
 
 /** Wording shared by the no-match state and its screen-reader announcement. */
 export const NO_MATCH_TEXT = "No jobs match these filters";
