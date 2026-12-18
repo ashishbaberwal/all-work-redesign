@@ -90,13 +90,16 @@ export function renderChase(chase, filters, filtered = false, first = null, toda
     </div>`;
 }
 
-/** "Showing 4 jobs of 50 in Needs action", with the actions to widen the view again. */
+/**
+ * "Showing 4 jobs of 50 in Needs action", with the actions to widen the view again.
+ * With no matches the no-match message has its own Clear filters button, so this one is left out.
+ */
 export function renderResultBar(shown, total, view) {
   const viewHtml = view ? ` in <strong>${esc(VIEWS[view].label)}</strong>` : "";
   return `
     <span>Showing <strong>${esc(plural(shown, "job", "jobs"))}</strong> of ${total}${viewHtml}</span>
     <span class="result-bar__actions">
       ${view ? `<button type="button" class="link-button" data-action="all-sections">Show all sections</button>` : ""}
-      <button type="button" class="link-button" data-action="clear-all">Clear filters</button>
+      ${shown ? `<button type="button" class="link-button" data-action="clear-all">Clear filters</button>` : ""}
     </span>`;
 }
