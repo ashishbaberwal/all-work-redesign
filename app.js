@@ -360,16 +360,23 @@ function bindEvents() {
 initTheme($("theme-toggle"));
 $("sections").addEventListener("click", onSectionsClick);
 
+/** Data that arrived but cannot be used, as opposed to a failed request. */
+class DataError extends Error {}
+
 async function getJson(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  return res.json();
+  try {
+    return await res.json();
+  } catch {
+    throw new DataError(`${url} is not valid JSON`);
+  }
 }
 
-function showLoadError() {
+function showLoadError(kind) {
   showControls(false);
   $("subtitle").textContent = "Something went wrong";
-  $("sections").innerHTML = renderLoadError();
+  $("sections").innerHTML = renderLoadError(kind);
   announce("The work list could not be loaded");
 }
 
@@ -378,7 +385,7 @@ async function main() {
     getJson("data/work-items.json"),
     getJson("data/people-and-clients.json"),
   ]);
-  if (!isIsoDate(work?.today)) throw new Error("work-items.json has no valid 'today' date");
+  if (!isIsoDate(work?.today)) throw new DataError("work-items.json has no valid 'today' date");
 
   const { people, clients } = normalizeDirectory(directory);
   const { dataset } = readUrl({});
@@ -402,5 +409,5 @@ async function main() {
 main().catch((err) => {
   console.error(err);
   document.body.classList.remove("is-loading");
-  showLoadError();
+  showLoadError(err instanceof DataError ? "data" : "network");
 });

@@ -34,11 +34,15 @@ export function renderNoMatch(filters, people, viewLabel) {
     </div>`;
 }
 
-export function renderLoadError() {
+/** `kind` is "network" (the files could not be fetched) or "data" (they arrived but are unusable). */
+export function renderLoadError(kind = "network") {
+  const text = kind === "data"
+    ? "The work data is missing or not in the expected format, so nothing can be shown. Nothing has been changed."
+    : "Check your connection, then try again. Nothing has been changed.";
   return `
     <div class="state state--error">
       <h2 class="state__title">The work list could not be loaded</h2>
-      <p class="state__text">Check your connection, then try again. Nothing has been changed.</p>
+      <p class="state__text">${esc(text)}</p>
       <button type="button" class="button" data-action="reload">Try again</button>
     </div>`;
 }
