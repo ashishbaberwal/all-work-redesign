@@ -50,6 +50,7 @@ const state = {
 let searchTimer;
 let allowedValues = {}; // what each select can show; used to validate URLs on Back/Forward
 let pushNextUrl = false; // set by discrete actions so the next render adds a history entry
+let typingEntry = false; // true while the current history entry belongs to a run of typing
 const $ = (id) => document.getElementById(id);
 
 /* ---------- Rendering ---------- */
@@ -115,6 +116,7 @@ function render() {
     $("sections").innerHTML = keys.map((key) => renderSection(key, groups[key], ctx)).join("");
   }
   writeUrl(state.filters, state.view, state.dataset, { push: pushNextUrl });
+  if (pushNextUrl) typingEntry = false;
   pushNextUrl = false;
   return { shown };
 }
@@ -215,8 +217,12 @@ function toggleShowAll(key) {
 function onFiltersChange({ fromTyping = false } = {}) {
   clearTimeout(searchTimer);
   state.filters = readControls();
-  pushNextUrl = !fromTyping;
+  // A run of typing gets one history entry of its own: the first keystroke adds it, later
+  // keystrokes update it, so Back never skips the change made before the search.
+  pushNextUrl = !fromTyping || !typingEntry;
+  const startsTyping = fromTyping && !typingEntry;
   const { shown } = render();
+  if (startsTyping) typingEntry = true;
   announce(shown ? `${plural(shown, "job", "jobs")} match` : NO_MATCH_TEXT);
 }
 
