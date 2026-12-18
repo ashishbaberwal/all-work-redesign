@@ -494,8 +494,10 @@ h1 {
   margin-bottom: var(--s-5);
 }
 .filters__search { flex: 1 1 16rem; display: flex; flex-direction: column; gap: var(--s-1); }
-.filters__more { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); }
-.filters__field { display: flex; flex-direction: column; gap: var(--s-1); }
+.filters__more { flex: 999 1 auto; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); }
+/* Fields share the row evenly, so wrapped rows end flush with the search box */
+.filters__field { flex: 1 1 9.5rem; display: flex; flex-direction: column; gap: var(--s-1); }
+.filters__field select { width: 100%; max-width: none; }
 .filters__toggle { display: none; }
 
 .filters input,
